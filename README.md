@@ -1,0 +1,77 @@
+# 写真確認支援アプリ
+
+教員が提出写真を確認するための支援PWAです。仕様は別途の資料（SPEC.md / ROADMAP.md）に従います。
+
+現在は **第0段階（環境構築・実機表示確認）** の雛形です。アプリ機能は未実装で、トップページは環境確認用です。
+
+## 採用技術
+
+| 項目 | 採用 | 理由 |
+| --- | --- | --- |
+| フロントエンド | React 19 + TypeScript | 仕様書の方針。情報・保守が豊富 |
+| ビルド | Vite 8 | 起動・ビルドが速く、LAN公開・HTTPSの設定が簡単 |
+| PWA | vite-plugin-pwa 2（Workbox, MIT） | Manifest と Service Worker を生成。キャッシュ対象を明示的に限定できる |
+| Lint | oxlint | Vite標準テンプレートの構成 |
+
+Service Worker がキャッシュするのは、ビルド済みのアプリ資材（HTML・JS・CSS・アイコン）だけです。実行時キャッシュは設定していないため、提出写真はキャッシュされません。
+
+## 必要な環境（Windows PC）
+
+- Node.js LTS（v24 または v26）。Vite 8 は Node 20.19 以上 / 22.12 以上が必要です
+- Git
+- mkcert（LAN内HTTPSを使う場合）
+
+## 起動方法
+
+```powershell
+git clone https://github.com/<アカウント名>/photo-check-app.git
+cd photo-check-app
+npm install
+npm run dev
+```
+
+表示される `Network: http://192.168.x.x:5173/` が、同じWi-Fiにつないだ Galaxy の Chrome で開くURLです。
+
+初回起動時に Windows ファイアウォールの確認が出たら、**プライベートネットワーク** で許可してください。PCのWi-Fiのネットワークプロファイルが「パブリック」だとつながらないことがあります。
+
+### 本番ビルドとPWAの確認
+
+```powershell
+npm run build
+npm run preview
+```
+
+`Network: ...:4173/` を Galaxy で開きます。Service Worker と PWAのインストールは、この本番ビルドで確認します（開発サーバーでは Service Worker を動かしません）。
+
+## LAN内HTTPS（PWA・Service Worker・SHA-256 の確認に必要）
+
+`http://192.168.x.x` で開いたページは安全な接続とみなされないため、PWAのインストール、Service Worker、Web Crypto（SHA-256）が使えません。PC内で作った証明書で HTTPS にします。
+
+1. mkcert を入れて、ルート証明書を作ります。
+   ```powershell
+   winget install FiloSottile.mkcert
+   mkcert -install
+   ```
+2. PCのIPアドレス（`ipconfig` の IPv4 アドレス）を指定して証明書を作ります。
+   ```powershell
+   mkdir certs
+   mkcert -cert-file certs/dev-cert.pem -key-file certs/dev-key.pem localhost 192.168.x.x
+   ```
+   `certs/` があると `npm run dev` と `npm run preview` は自動で HTTPS になります。
+3. `mkcert -CAROOT` で表示されるフォルダの **`rootCA.pem` だけ** を Galaxy に送り、
+   「設定 → セキュリティとプライバシー → その他のセキュリティ設定 → 端末のストレージからインストール → CA証明書」で入れます。
+   - `rootCA-key.pem` は絶対に送らない・共有しないでください。
+   - 確認が終わったら、同じ画面の「ユーザー証明書」から削除できます。
+4. Galaxy の Chrome で `https://192.168.x.x:5173/`（または `:4173`）を開きます。
+
+PCのIPアドレスが変わった場合は、手順2をやり直してください。`certs/` と `*.pem` は Git に含めません。
+
+## 環境確認ページの見方
+
+トップページに次の項目が ○ / × で表示されます。
+
+- HTTPS等の安全な接続
+- Service Worker（本番ビルドで「登録済み」になる）
+- SHA-256計算（Web Crypto）
+- IndexedDB
+- ホーム画面から起動（PWAとしてインストールして開いたとき ○）

@@ -1,0 +1,19 @@
+:root {
+  font-family: system-ui, 'Noto Sans JP', sans-serif;
+  line-height: 1.6;
+  color: #1a1a1a;
+  background: #fff;
+}
+body { margin: 0; }
+main { max-width: 640px; margin: 0 auto; padding: 16px; }
+h1 { font-size: 1.4rem; margin: 0 0 4px; }
+.note { color: #555; margin: 0 0 16px; }
+.checks { list-style: none; padding: 0; margin: 0; }
+.checks li {
+  display: flex; gap: 12px; align-items: flex-start;
+  padding: 12px; border-bottom: 1px solid #ddd; font-size: 1rem;
+}
+.checks small { display: block; color: #555; font-size: 0.85rem; }
+.ok { color: #1a7f37; font-weight: bold; }
+.ng { color: #b42318; font-weight: bold; }
+.ua { margin-top: 16px; font-size: 0.75rem; color: #666; word-break: break-all; }

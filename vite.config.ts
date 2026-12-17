@@ -13,8 +13,12 @@ const https =
     ? { cert: fs.readFileSync(certFile), key: fs.readFileSync(keyFile) }
     : undefined
 
+// GitHub Pages では https://<アカウント>.github.io/photo-check-app/ で公開される
+const base = process.env.GITHUB_PAGES === 'true' ? '/photo-check-app/' : '/'
+
 // https://vite.dev/config/
 export default defineConfig({
+  base,
   plugins: [
     react(),
     VitePWA({
@@ -24,8 +28,8 @@ export default defineConfig({
         short_name: '写真確認',
         description: '提出写真の確認を支援するアプリ（端末内で処理）',
         lang: 'ja',
-        start_url: '/',
-        scope: '/',
+        start_url: base,
+        scope: base,
         display: 'standalone',
         background_color: '#ffffff',
         theme_color: '#1f5f8b',

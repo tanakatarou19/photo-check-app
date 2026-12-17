@@ -43,7 +43,14 @@ npm run preview
 
 `Network: ...:4173/` を Galaxy で開きます。Service Worker と PWAのインストールは、この本番ビルドで確認します（開発サーバーでは Service Worker を動かしません）。
 
-## LAN内HTTPS（PWA・Service Worker・SHA-256 の確認に必要）
+## 公開版（GitHub Pages）
+
+`main` に push すると GitHub Actions がビルドし、`https://tanakatarou19.github.io/photo-check-app/` に公開します。PWAのインストール、Service Worker、SHA-256 は、HTTPS の公開版で確認します。
+
+- 公開されるのはアプリのファイルだけです。写真は端末のブラウザ内で処理し、どこにも送信しません。
+- リポジトリは公開です。**生徒の写真・試験用の実画像・学校や生徒が分かる情報は、コード・資料・コミットメッセージに含めないでください。**
+
+## （任意）LAN内HTTPS
 
 `http://192.168.x.x` で開いたページは安全な接続とみなされないため、PWAのインストール、Service Worker、Web Crypto（SHA-256）が使えません。PC内で作った証明書で HTTPS にします。
 

@@ -26,3 +26,6 @@ dist-ssr
 # LAN内HTTPS用の証明書（各PCで作成する。共有しない）
 certs/
 *.pem
+
+# 文字読み取り部品（npm run build / dev で node_modules からコピーする）
+public/ocr/

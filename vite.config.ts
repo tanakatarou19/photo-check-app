@@ -54,6 +54,8 @@ export default defineConfig({
         // 提出写真は対象外（実行時キャッシュは設定しない）。
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         runtimeCaching: [],
+        // 文字読み取り部品（約6MB）は照合を試すときだけ取得し、インストール時には保存しない
+        globIgnores: ['ocr/**'],
         // HEIC 変換部品（約2MB）もオフラインで使えるようにアプリ資材として保存する
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',

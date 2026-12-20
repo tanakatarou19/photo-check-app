@@ -1,7 +1,7 @@
 {
   "name": "photo-check-app",
   "private": true,
-  "version": "0.5.1",
+  "version": "0.6.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,14 +10,18 @@
     "preview": "vite preview",
     "test": "vitest run",
     "check:sw": "node scripts/check-sw-cache.mjs",
-    "check:privacy": "node scripts/check-privacy.mjs"
+    "check:privacy": "node scripts/check-privacy.mjs",
+    "predev": "node scripts/copy-ocr.mjs",
+    "prebuild": "node scripts/copy-ocr.mjs"
   },
   "dependencies": {
+    "@tesseract.js-data/jpn": "^1.0.0",
     "exifreader": "^4.58.0",
     "idb": "^8.0.4",
     "libheif-js": "^1.23.7",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tesseract.js": "^7.0.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

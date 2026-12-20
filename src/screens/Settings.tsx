@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { href } from '../router'
 import { Async } from '../components/Async'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import {
@@ -190,6 +191,12 @@ export function Settings() {
       <h2>AIモデル</h2>
       <p>未搭載（試験した判定モデルは精度が不足したため使っていません）</p>
 
+      <h2>訪問先照合（検証中）</h2>
+      <p>
+        取り込んだ写真にはまだ使っていません。試験用の写真で、Wikipedia の公開画像との比較と看板の文字読み取りを試しています。
+        <a href={href({ name: 'visitLab' })}>訪問先照合の検証画面を開く</a>
+      </p>
+
       <h2>保存と削除について</h2>
       <ul className="notes">
         <li>写真本体・サムネイルは保存しません。保存するのは解析結果と判定だけです。</li>
@@ -228,6 +235,11 @@ export function Settings() {
           <a href={`${import.meta.env.BASE_URL}licenses/libheif-js-LGPL-3.0.txt`}>ライセンス全文</a>・
           <a href="https://github.com/catdad-experiments/libheif-js">ソースコード</a>
         </li>
+        <li>
+          tesseract.js・tesseract.js-core（Apache-2.0）、日本語文字データ tessdata_best（Apache-2.0）：看板の文字読み取りに使用（端末内で処理）。
+          <a href={`${import.meta.env.BASE_URL}ocr/LICENSE-tesseract.js.txt`}>ライセンス</a>
+        </li>
+        <li>公開画像・記事情報：Wikipedia／ウィキメディア・コモンズ（各画像のライセンスは出典ページを参照）</li>
 
       </ul>
     </section>

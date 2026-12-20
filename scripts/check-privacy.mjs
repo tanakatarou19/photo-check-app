@@ -13,7 +13,8 @@ const rules = [
   [/getDirectory\(\)\.|createWritable/, 'ファイル保存領域（OPFS）に書き込んでいる'],
 ]
 // 監査処理は読み取りのみなので caches.open を許可する
-const allow = { 'audit.ts': [2] }
+// 訪問先の公開情報の取得（訪問先の名前だけを送る）は wiki.ts に限って fetch を許可する
+const allow = { 'audit.ts': [2], 'visit/wiki.ts': [4] }
 
 const errors = []
 const walk = (dir) => {

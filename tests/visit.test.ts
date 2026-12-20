@@ -1,0 +1,72 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { matchText, nameCandidates, normalizeText, verdictFor } from '../src/visit/match'
+import { fetchPlace, hashPublicImage } from '../src/visit/wiki'
+import { href, parseHash } from '../src/router'
+
+describe('看板の文字との照合', () => {
+  it('全角半角・空白・記号の違いをそろえる', () => {
+    expect(normalizeText('ＡＢＣ 美術館・本館！')).toBe('abc美術館本館')
+  })
+  it('名前の候補を作る（かっこ書きや区切りを外す）', () => {
+    expect(nameCandidates('みどり公園（北口）', 'みどり公園')).toContain('みどり公園')
+    expect(nameCandidates('科学館・天文台')).toEqual(expect.arrayContaining(['科学館天文台', '科学館', '天文台']))
+  })
+  it('名前がそろえば full、6割以上なら partial、それ以外は none', () => {
+    const c = nameCandidates('みどり科学館')
+    expect(matchText('ようこそ みどり 科学館 へ', c).kind).toBe('full')
+    expect(matchText('どり科学 入口', c).kind).toBe('partial')
+    expect(matchText('駐車場', c).kind).toBe('none')
+    expect(matchText('', c).kind).toBe('none')
+  })
+  it('まとめは断定しない表現にする', () => {
+    expect(verdictFor({ kind: 'full' }, true)).toBe('several')
+    expect(verdictFor({ kind: 'none' }, true)).toBe('insufficient')
+    expect(verdictFor({ kind: 'none' }, false)).toBe('failed')
+  })
+  it('検証画面の URL', () => {
+    expect(parseHash('#/visit-lab')).toEqual({ name: 'visitLab' })
+    expect(href({ name: 'visitLab' })).toBe('#/visit-lab')
+  })
+})
+
+describe('公開情報の取得', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('送るのは訪問先の名前だけで、送り先は Wikipedia に限る', async () => {
+    const urls: URL[] = []
+    const fetchMock = vi.fn(async (input: URL | string, init?: RequestInit) => {
+      const url = new URL(String(input))
+      urls.push(url)
+      expect(init?.method ?? 'GET').toBe('GET')
+      expect(init?.body).toBeUndefined()
+      expect(init?.credentials).toBe('omit')
+      const body = url.searchParams.get('generator') === 'images'
+        ? { query: { pages: [
+            { title: 'ファイル:a.jpg', imageinfo: [{ thumburl: 'https://thumb.wikimedia.org/a.jpg', descriptionurl: 'https://commons.wikimedia.org/wiki/File:a.jpg', mime: 'image/jpeg', extmetadata: { LicenseShortName: { value: 'CC BY 4.0' }, Artist: { value: '<a href="x">作者</a>' } } }] },
+            { title: 'ファイル:logo.svg', imageinfo: [{ thumburl: 'https://thumb.wikimedia.org/logo.png', mime: 'image/svg+xml' }] },
+          ] } }
+        : { query: { pages: [{ title: 'みどり科学館', fullurl: 'https://ja.wikipedia.org/wiki/x', coordinates: [{ lat: 1, lon: 2, primary: true }] }] } }
+      return new Response(JSON.stringify(body), { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const info = await fetchPlace(' みどり科学館 ')
+    expect(info?.title).toBe('みどり科学館')
+    expect(info?.coordinates).toEqual({ lat: 1, lon: 2 })
+    expect(info?.images).toHaveLength(1)
+    expect(info?.images[0]).toMatchObject({ license: 'CC BY 4.0', artist: '作者' })
+    for (const u of urls) {
+      expect(u.origin).toBe('https://ja.wikipedia.org')
+      const values = [...u.searchParams.entries()].filter(([k]) => ['titles', 'gsrsearch'].includes(k)).map(([, v]) => v)
+      expect(values.every((v) => v === 'みどり科学館')).toBe(true)
+    }
+  })
+
+  it('想定外の場所の画像は取得しない', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(
+      hashPublicImage({ title: 'x', thumbUrl: 'https://example.com/x.jpg', pageUrl: '', license: '', artist: '' }),
+    ).rejects.toThrow('想定外')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})

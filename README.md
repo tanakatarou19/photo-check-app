@@ -16,6 +16,7 @@
 | 画面の切り替え | 自作（`#/` 付きURL） | 6画面なら十分。GitHub Pagesで再読み込みしても404にならない |
 | HEIC/HEIF | libheif-js（LGPL-3.0、約2MB・gzip約730KB） | Android Chrome は HEIC を開けないため端末内で変換。HEICを選んだときだけ読み込む。改変せずに利用し、ライセンス全文を `public/licenses/` に同梱 |
 | EXIF | ExifReader（MPL-2.0、gzip約50KB） | 更新が続いていて、JPEG・HEIC・PNG・WebP に対応 |
+| 文字読み取り（検証中） | tesseract.js 7・tesseract.js-core（Apache-2.0）、日本語 tessdata_best_int（約2MB） | 看板の文字を端末内で読む。`npm run build` / `dev` の前に `public/ocr/` へコピーし、同じ公開場所から読み込む（外部の配信サイトは使わない）。プリキャッシュ対象外 |
 | SHA-256 / pHash | Web Crypto / 自作 | 追加ライブラリなし |
 | テスト | Vitest + fake-indexeddb（開発時のみ） | Viteと同じ設定で動き、IndexedDBをNode上で試せる |
 
@@ -110,6 +111,15 @@ pHash の違い（0〜64）が **10 以下** を「類似候補」としてい�
 写真に書き込まれた AI 編集・生成の記録（IPTC DigitalSourceType、C2PA）の有無を読み取る（`src/checks/aiMeta.ts`）。試験では AI 画像すべてで記録が見つかり、実写では0件だったが、スクリーンショットや LINE 通常画質では記録が消える。記録がなくても AI 不使用とは言えない。
 
 端末内の判定モデル2種（detectra-v1、imdet pe_tiny）を ONNX Runtime Web で試したが、AI 画像10枚のうち検出は0枚・2枚で精度不足のため搭載しない。
+
+## 訪問先照合の検証（第6段階）
+
+設定 →「訪問先照合の検証画面を開く」（`#/visit-lab`）。試験用の写真だけを使い、結果は保存しない。
+
+- 公開情報：日本語版 Wikipedia の API（`origin=*` の匿名 CORS）。記事・座標・記事内の写真（JPEG/PNG、最大20枚、縮小版）と、ライセンス・作者・出典URL・取得日時
+- 外部へ送るのは訪問先の名前（検索語）と画像ファイル名だけ。fetch は `src/visit/wiki.ts` に限り、送り先を ja.wikipedia.org・thumb/upload.wikimedia.org に限定（`check:privacy` とテストで確認）
+- 流用チェック：公開画像と提出写真の pHash の違いが 10 以下なら「流用の可能性」
+- 看板の文字：読み取った文字に訪問先名（6割以上の連続一致で「一部」）があるか
 
 ## 写真の一時データ
 

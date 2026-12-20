@@ -23,7 +23,7 @@ export function nameCandidates(...names: string[]): string[] {
 }
 
 /** 2つの文字列で共通する最長の連続部分の長さ */
-function longestCommon(a: string, b: string): number {
+export function longestCommon(a: string, b: string): number {
   let best = 0
   const prev = new Array<number>(b.length + 1).fill(0)
   for (let i = 1; i <= a.length; i++) {
@@ -36,6 +36,21 @@ function longestCommon(a: string, b: string): number {
     }
   }
   return best
+}
+
+/**
+ * 検索で見つかった記事名が、入力した名前と十分に近いか。
+ * 架空の名前や誤字で、関係のない記事（地名だけ一致など）を使わないようにする。
+ */
+export function titleMatches(query: string, title: string): boolean {
+  const q = normalizeText(query)
+  const t = normalizeText(title.replace(/[（(].*?[）)]/g, ''))
+  if (!q || !t) return false
+  if (q === t) return true
+  // 短い方が長い方に含まれ、短い方が長い方の6割以上の長さ
+  const [short, long] = q.length <= t.length ? [q, t] : [t, q]
+  if (long.includes(short) && short.length / long.length >= 0.6) return true
+  return longestCommon(q, t) / Math.max(q.length, t.length) >= 0.75
 }
 
 export type TextMatch = { kind: 'full' | 'partial' | 'none'; name?: string }

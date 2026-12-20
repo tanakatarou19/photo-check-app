@@ -1,6 +1,7 @@
 // 訪問先の公開情報を日本語版 Wikipedia から取得する。
 // 送るのは訪問先の名前（検索語）と画像ファイル名だけ。提出写真や写真由来の値は送らない。
 import { PHASH_INPUT, phashFromGray, toGray } from '../checks/phash'
+import { titleMatches } from './match'
 
 const API = 'https://ja.wikipedia.org/w/api.php'
 const IMAGE_HOSTS = ['thumb.wikimedia.org', 'upload.wikimedia.org']
@@ -49,13 +50,13 @@ const pagesOf = (d: unknown): Page[] => ((d as { query?: { pages?: Page[] } }).q
 
 const stripTags = (s: string) => s.replace(/<[^>]*>/g, '').trim()
 
-/** 記事を探す（記事名が一致すればそれ、なければ検索の1件目） */
+/** 記事を探す（記事名が一致すればそれ、なければ検索上位5件のうち名前が十分に近いもの） */
 async function findArticle(name: string): Promise<Page | null> {
   const props = { prop: 'coordinates|info|pageimages', inprop: 'url', piprop: 'name', redirects: '1' }
   const exact = pagesOf(await api({ titles: name, ...props })).find((p) => !p.missing)
   if (exact) return exact
-  const found = pagesOf(await api({ generator: 'search', gsrsearch: name, gsrlimit: '1', ...props }))
-  return found.sort((a, b) => (a.index ?? 0) - (b.index ?? 0))[0] ?? null
+  const found = pagesOf(await api({ generator: 'search', gsrsearch: name, gsrlimit: '5', ...props }))
+  return found.sort((a, b) => (a.index ?? 0) - (b.index ?? 0)).find((p) => titleMatches(name, p.title)) ?? null
 }
 
 export async function fetchPlace(name: string): Promise<PlaceInfo | null> {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { matchText, nameCandidates, normalizeText, verdictFor } from '../src/visit/match'
+import { matchText, nameCandidates, normalizeText, titleMatches, verdictFor } from '../src/visit/match'
 import { fetchPlace, hashPublicImage } from '../src/visit/wiki'
 import { href, parseHash } from '../src/router'
 
@@ -22,6 +22,13 @@ describe('看板の文字との照合', () => {
     expect(verdictFor({ kind: 'full' }, true)).toBe('several')
     expect(verdictFor({ kind: 'none' }, true)).toBe('insufficient')
     expect(verdictFor({ kind: 'none' }, false)).toBe('failed')
+  })
+  it('検索結果の記事名が入力した名前に近いときだけ使う', () => {
+    expect(titleMatches('みどり科学館', 'みどり科学館')).toBe(true)
+    expect(titleMatches('みどり科学館', 'みどり科学館本館')).toBe(true)
+    expect(titleMatches('ひかり動物園', 'ひかり動物園 (北海道)')).toBe(true)
+    expect(titleMatches('さくら町ふれあい資料館', '栃木県')).toBe(false)
+    expect(titleMatches('さくら町ふれあい資料館', 'さくら市')).toBe(false)
   })
   it('検証画面の URL', () => {
     expect(parseHash('#/visit-lab')).toEqual({ name: 'visitLab' })

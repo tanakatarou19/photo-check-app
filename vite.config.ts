@@ -26,6 +26,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      // アイコンは globPatterns で含めるので二重登録しない
+      includeManifestIcons: false,
       manifest: {
         name: '写真確認支援アプリ',
         short_name: '写真確認',

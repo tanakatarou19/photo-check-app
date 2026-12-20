@@ -88,7 +88,7 @@ export function NewImport() {
     <section>
       <h1>新しい取り込み</h1>
       <p className="muted small">
-        1グループ・1訪問先・1訪問日ずつ取り込みます。写真はこの画面にいる間だけメモリ上で扱い、保存しません。
+        1グループ・1訪問先・1訪問日ずつ取り込みます。写真は取り込みセッションの間だけメモリ上で扱い、保存しません。終了後もダウンロードフォルダの元の写真は残るので、確認が終わったら別途削除してください。
       </p>
 
       <form className="form" onSubmit={(e) => e.preventDefault()}>

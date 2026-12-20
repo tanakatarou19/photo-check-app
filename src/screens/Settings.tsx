@@ -8,6 +8,7 @@ import {
   updateSampleReviews,
 } from '../db/repo'
 import { createSampleData } from '../db/sampleData'
+import { auditStorage, type AuditItem } from '../audit'
 import { useAsync } from '../useAsync'
 
 const STORE_LABEL = {
@@ -29,6 +30,7 @@ export function Settings() {
   const [message, setMessage] = useState<string | null>(null)
   const [confirmAll, setConfirmAll] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [audit, setAudit] = useState<AuditItem[] | null>(null)
 
   const run = async (fn: () => Promise<string>) => {
     setBusy(true)
@@ -90,6 +92,38 @@ export function Settings() {
           </>
         )}
       </Async>
+
+      <h2>保存領域の確認</h2>
+      <p className="muted small">
+        アプリが使える保存場所に、写真の本体やプレビューが残っていないかを調べます。
+      </p>
+      <button
+        className="button"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          try {
+            setAudit(await auditStorage())
+          } finally {
+            setBusy(false)
+          }
+        }}
+      >
+        保存領域を確認する
+      </button>
+      {audit && (
+        <ul className="audit" role="status">
+          {audit.map((a) => (
+            <li key={a.area}>
+              <span className={a.ok ? 'ok' : 'ng'}>{a.ok ? '○' : '×'}</span>
+              <span>
+                {a.area}
+                <small>{a.detail}</small>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
 
       <h2>動作確認用の仮データ</h2>
       <p className="muted small">
@@ -161,7 +195,9 @@ export function Settings() {
         <li>写真本体・サムネイルは保存しません。保存するのは解析結果と判定だけです。</li>
         <li>データはこの端末のブラウザ内だけに保存し、外部へのバックアップや同期は行いません。</li>
         <li>ブラウザのデータ消去やアプリの削除をすると、保存データも消えます。</li>
-        <li>端末にダウンロードした元の写真は、ファイル管理アプリなどで別途削除してください。</li>
+        <li>端末にダウンロードした元の写真は、このアプリからは削除できません。ファイル管理アプリなどで別途削除してください。</li>
+        <li>取り込んだ写真は、取り込みセッションの終了・キャンセル・画面移動のときにアプリから解放します。ただし、ブラウザや OS のメモリ・一時領域から完全に消去されたことまでは保証できません。</li>
+        <li>検査の途中でアプリが終了した写真は「中断」と記録されます。写真は保存していないため、検査するには再度取り込んでください。</li>
       </ul>
 
       <h2>環境</h2>

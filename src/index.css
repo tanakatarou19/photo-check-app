@@ -107,3 +107,6 @@ h2 { font-size: 1.05rem; margin: 24px 0 8px; }
 .limits ul { padding-left: 1.2em; font-size: 0.9rem; }
 .button.block + .button.block { margin-top: 8px; }
 .button.secondary { background: #f0f4f8; }
+.audit { list-style: none; padding: 0; margin: 8px 0 0; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
+.audit li { display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #eef0f2; }
+.audit small { display: block; color: var(--muted); font-size: 0.85rem; }

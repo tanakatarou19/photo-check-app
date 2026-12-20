@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { findMatches } from '../src/checks/compare'
 import { extractExif, normalizeExifDate } from '../src/checks/exif'
 import { sha256Hex } from '../src/checks/hash'
+import { orientSquare } from '../src/checks/orientation'
 import { hammingDistance, phashFromGray, PHASH_INPUT } from '../src/checks/phash'
 import { saveBasicResult, type BasicResult } from '../src/checks/runner'
 import { closeDB, DB_NAME, getDB } from '../src/db/db'
@@ -51,6 +52,33 @@ describe('pHash', () => {
   it('16桁の16進文字列になる', () => {
     expect(phashFromGray(pattern(9))).toMatch(/^[0-9a-f]{16}$/)
     expect(hammingDistance('0000000000000000', 'ffffffffffffffff')).toBe(64)
+  })
+})
+
+describe('向き（Orientation）', () => {
+  const map = (src: Float64Array, f: (x: number, y: number) => [number, number]) => {
+    const out = new Float64Array(N * N)
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const [sx, sy] = f(x, y)
+      out[y * N + x] = src[sy * N + sx]
+    }
+    return out
+  }
+  const m = N - 1
+  // 表示用の画像 D から、各向きで保存された元データ R を作る（R を表示用に直すと D になるはず）
+  const raws: Record<number, (d: Float64Array) => Float64Array> = {
+    2: (d) => map(d, (x, y) => [m - x, y]),
+    3: (d) => map(d, (x, y) => [m - x, m - y]),
+    4: (d) => map(d, (x, y) => [x, m - y]),
+    5: (d) => map(d, (x, y) => [y, x]),
+    6: (d) => map(d, (x, y) => [m - y, x]), // D を左に90度回したもの
+    7: (d) => map(d, (x, y) => [m - y, m - x]),
+    8: (d) => map(d, (x, y) => [y, m - x]), // D を右に90度回したもの
+  }
+  it.each([2, 3, 4, 5, 6, 7, 8])('向き %i を戻すと元の画像と同じ pHash になる', (o) => {
+    const d = pattern(3)
+    const r = raws[o](d)
+    expect(hammingDistance(phashFromGray(orientSquare(r, o)), phashFromGray(d))).toBe(0)
   })
 })
 
@@ -130,7 +158,7 @@ describe('検査結果の保存', () => {
     await db.put('analyses', analysis('a1', null, null, { basicCheckResult: { status: 'not_run' }, gpsStatus: 'unknown' }))
     const r: BasicResult = {
       sha256: 'x'.repeat(64), perceptualHash: '0123456789abcdef', width: 4000, height: 3000, errors: [],
-      exif: { status: 'present', capturedAt: '2026-11-10 09:15:30', modifiedAt: null, make: 'M', model: 'X', software: null, gps: { latitude: 35.5, longitude: 135.25 } },
+      exif: { status: 'present', capturedAt: '2026-11-10 09:15:30', modifiedAt: null, make: 'M', model: 'X', software: null, gps: { latitude: 35.5, longitude: 135.25 }, orientation: 1 },
     }
     const saved = await saveBasicResult('a1', r)
     expect(saved.gpsStatus).toBe('present')

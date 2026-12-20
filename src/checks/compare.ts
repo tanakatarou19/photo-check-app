@@ -26,3 +26,15 @@ export function findMatches(target: PhotoAnalysis, all: PhotoAnalysis[], thresho
   }
   return out.sort((x, y) => (x.kind === y.kind ? (x.distance ?? 0) - (y.distance ?? 0) : x.kind === 'exact' ? -1 : 1))
 }
+
+/** 参考表示用：しきい値に関係なく、pHash が最も近い記録 */
+export function nearest(target: PhotoAnalysis, all: PhotoAnalysis[]): { analysis: PhotoAnalysis; distance: number } | null {
+  if (!target.perceptualHash) return null
+  let best: { analysis: PhotoAnalysis; distance: number } | null = null
+  for (const a of all) {
+    if (a.analysisId === target.analysisId || a.isSample || !a.perceptualHash) continue
+    const d = hammingDistance(target.perceptualHash, a.perceptualHash)
+    if (!best || d < best.distance) best = { analysis: a, distance: d }
+  }
+  return best
+}

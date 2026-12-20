@@ -14,6 +14,8 @@ export type ExifInfo = {
   /** 編集・生成ソフト（EXIF Software / XMP CreatorTool） */
   software: string | null
   gps: { latitude: number; longitude: number } | null
+  /** EXIF の向き（1〜8、なければ 1） */
+  orientation: number
 }
 
 type Tag = { description?: unknown; value?: unknown } | undefined
@@ -65,10 +67,16 @@ export function extractExif(buffer: ArrayBuffer): ExifInfo {
     model: text(exif.Model),
     software: text(exif.Software) ?? text(xmp.CreatorTool),
     gps,
+    orientation: orientationOf(exif.Orientation),
   }
   return info
 }
 
+function orientationOf(t: Tag): number {
+  const v = t?.value
+  return typeof v === 'number' && v >= 1 && v <= 8 ? v : 1
+}
+
 function empty(status: ExifInfo['status']): ExifInfo {
-  return { status, capturedAt: null, modifiedAt: null, make: null, model: null, software: null, gps: null }
+  return { status, capturedAt: null, modifiedAt: null, make: null, model: null, software: null, gps: null, orientation: 1 }
 }

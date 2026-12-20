@@ -30,6 +30,7 @@ export function NewImport() {
   const [errors, setErrors] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const docRef = useRef<HTMLInputElement>(null)
   const groupListId = useId()
   const destListId = useId()
 
@@ -136,9 +137,26 @@ export function NewImport() {
               e.target.value = '' // 同じファイルを選び直せるようにする
             }}
           />
+          {/* accept を付けないと、Android ではファイルアプリ（ダウンロード等）から選べる */}
+          <input
+            ref={docRef}
+            type="file"
+            multiple
+            hidden
+            onChange={(e) => {
+              if (e.target.files) importSession.addFiles(e.target.files)
+              e.target.value = ''
+            }}
+          />
           <button type="button" className="button block" onClick={() => fileRef.current?.click()}>
             {items.length ? '写真を追加で選ぶ' : '写真を選ぶ（複数可）'}
           </button>
+          <button type="button" className="button block secondary" onClick={() => docRef.current?.click()}>
+            ファイルアプリから選ぶ
+          </button>
+          <p className="muted small">
+            Android の写真選択画面では、位置情報が自動で取り除かれることがあります。位置情報を確認したいときは「ファイルアプリから選ぶ」を試してください。
+          </p>
         </div>
       </form>
 

@@ -1,4 +1,4 @@
-import { findMatches } from '../checks/compare'
+import { findMatches, nearest, SIMILAR_THRESHOLD } from '../checks/compare'
 import { Async } from '../components/Async'
 import { BasicCheckLimits } from '../components/Limits'
 import { Thumb } from '../components/Thumb'
@@ -40,6 +40,7 @@ export function PhotoDetail({ analysisId }: { analysisId: string }) {
           const review = latestReviewByAnalysis(data.reviews).get(analysisId)
           const done = a.basicCheckResult.status === 'done'
           const matches = done ? findMatches(a, data.analyses) : []
+          const near = done ? nearest(a, data.analyses) : null
           const sessions = new Map(data.sessions.map((s) => [s.sessionId, s]))
           const groups = new Map(data.groups.map((g) => [g.groupId, g]))
           const visits = new Map(data.visits.map((v) => [v.visitId, v]))
@@ -95,6 +96,13 @@ export function PhotoDetail({ analysisId }: { analysisId: string }) {
                     </li>
                   ))}
                 </ul>
+              )}
+
+              {near && (
+                <p className="muted small">
+                  参考：pHash が最も近い記録は「{near.analysis.fileName}」（{where(near.analysis.sessionId)}）で、違いは{' '}
+                  {near.distance} / 64 です（{SIMILAR_THRESHOLD} 以下を類似候補としています）。
+                </p>
               )}
 
               <h2>画像の基本情報</h2>

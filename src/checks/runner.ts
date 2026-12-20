@@ -33,7 +33,7 @@ export async function computeBasic(file: File, format: DetectedFormat): Promise<
   let height: number | null = null
   let perceptualHash: string | null = null
   try {
-    const px = await readPixels(file, format)
+    const px = await readPixels(file, format, exif.orientation)
     width = px.width
     height = px.height
     perceptualHash = phashFromGray(px.gray)

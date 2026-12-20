@@ -132,6 +132,9 @@ export function PhotoDetail({ analysisId }: { analysisId: string }) {
                 <dt>位置情報</dt>
                 <dd>
                   {GPS_LABEL[a.gpsStatus]}
+                  {a.gpsStatus === 'absent' && (
+                    <small>撮影時に記録されていない場合のほか、送信時や Android の写真選択で取り除かれた場合も「なし」になります</small>
+                  )}
                   {gps && (
                     <small>
                       緯度 {gps.latitude.toFixed(5)}、経度 {gps.longitude.toFixed(5)}

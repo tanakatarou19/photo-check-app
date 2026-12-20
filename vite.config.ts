@@ -17,8 +17,11 @@ const https =
 const base = process.env.GITHUB_PAGES === 'true' ? '/photo-check-app/' : '/'
 
 // https://vite.dev/config/
+const pkg = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf-8')) as { version: string }
+
 export default defineConfig({
   base,
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   plugins: [
     react(),
     VitePWA({

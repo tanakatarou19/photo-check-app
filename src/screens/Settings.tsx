@@ -1,0 +1,188 @@
+import { useState } from 'react'
+import { Async } from '../components/Async'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import {
+  countAll,
+  deleteAllData,
+  deleteSampleData,
+  updateSampleReviews,
+} from '../db/repo'
+import { createSampleData } from '../db/sampleData'
+import { useAsync } from '../useAsync'
+
+const STORE_LABEL = {
+  groups: 'グループ',
+  visits: '訪問先',
+  sessions: '取り込みセッション',
+  analyses: '写真の解析結果',
+  reviews: '教員判定',
+} as const
+
+async function loadStorageInfo() {
+  const counts = await countAll()
+  const persisted = (await navigator.storage?.persisted?.()) ?? false
+  return { counts, persisted }
+}
+
+export function Settings() {
+  const { state, reload } = useAsync(loadStorageInfo)
+  const [message, setMessage] = useState<string | null>(null)
+  const [confirmAll, setConfirmAll] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const run = async (fn: () => Promise<string>) => {
+    setBusy(true)
+    try {
+      setMessage(await fn())
+    } catch (e) {
+      setMessage(`失敗しました：${e instanceof Error ? e.message : String(e)}`)
+    } finally {
+      setBusy(false)
+      reload()
+    }
+  }
+
+  const total =
+    state.status === 'ready'
+      ? Object.values(state.data.counts).reduce((a, b) => a + b, 0)
+      : 0
+
+  return (
+    <section>
+      <h1>設定・データ管理</h1>
+      {message && (
+        <p className="notice" role="status">
+          {message}
+        </p>
+      )}
+
+      <h2>保存データ</h2>
+      <Async state={state}>
+        {({ counts, persisted }) => (
+          <>
+            <dl className="dl">
+              {Object.entries(STORE_LABEL).map(([k, label]) => (
+                <div key={k} className="dl-row">
+                  <dt>{label}</dt>
+                  <dd>{counts[k as keyof typeof counts]} 件</dd>
+                </div>
+              ))}
+              <div className="dl-row">
+                <dt>消えにくい保存</dt>
+                <dd>{persisted ? '許可済み' : '未許可'}</dd>
+              </div>
+            </dl>
+            {!persisted && navigator.storage?.persist && (
+              <button
+                className="button"
+                disabled={busy}
+                onClick={() =>
+                  run(async () =>
+                    (await navigator.storage.persist())
+                      ? '消えにくい保存が許可されました。'
+                      : 'ブラウザが許可しませんでした。ホーム画面に追加すると許可されやすくなります。',
+                  )
+                }
+              >
+                消えにくい保存をブラウザに求める
+              </button>
+            )}
+          </>
+        )}
+      </Async>
+
+      <h2>動作確認用の仮データ</h2>
+      <p className="muted small">
+        架空のグループ・訪問先の仮データで、保存・表示・更新・削除を確認できます。写真は含みません。
+      </p>
+      <div className="stack">
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              await createSampleData()
+              return '仮データを作成しました。'
+            })
+          }
+        >
+          仮データを作る
+        </button>
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() =>
+            run(async () => `${await updateSampleReviews()} 件の「要再確認」を「確認済み」に更新しました。`)
+          }
+        >
+          仮データを更新する
+        </button>
+        <button
+          className="button"
+          disabled={busy}
+          onClick={() => run(async () => `仮データを ${await deleteSampleData()} 件削除しました。`)}
+        >
+          仮データを削除する
+        </button>
+      </div>
+
+      <h2>全データの削除</h2>
+      <p className="muted small">
+        この端末に保存したすべての解析結果・判定・グループ情報を削除します。元に戻せません。
+      </p>
+      <button
+        className="button danger"
+        disabled={busy || total === 0}
+        onClick={() => setConfirmAll(true)}
+      >
+        すべて削除する
+      </button>
+      <ConfirmDialog
+        open={confirmAll}
+        title="すべて削除しますか？"
+        message={`保存データ ${total} 件をすべて削除します。この操作は元に戻せません。`}
+        confirmLabel="削除する"
+        danger
+        onCancel={() => setConfirmAll(false)}
+        onConfirm={() => {
+          setConfirmAll(false)
+          run(async () => {
+            await deleteAllData()
+            return 'すべてのデータを削除しました。'
+          })
+        }}
+      />
+
+      <h2>AIモデル</h2>
+      <p>未搭載（後の段階で実現性を検証します）</p>
+
+      <h2>保存と削除について</h2>
+      <ul className="notes">
+        <li>写真本体・サムネイルは保存しません。保存するのは解析結果と判定だけです。</li>
+        <li>データはこの端末のブラウザ内だけに保存し、外部へのバックアップや同期は行いません。</li>
+        <li>ブラウザのデータ消去やアプリの削除をすると、保存データも消えます。</li>
+        <li>端末にダウンロードした元の写真は、ファイル管理アプリなどで別途削除してください。</li>
+      </ul>
+
+      <h2>環境</h2>
+      <dl className="dl">
+        <div className="dl-row">
+          <dt>安全な接続（HTTPS）</dt>
+          <dd>{window.isSecureContext ? 'はい' : 'いいえ'}</dd>
+        </div>
+        <div className="dl-row">
+          <dt>起動方法</dt>
+          <dd>
+            {window.matchMedia('(display-mode: standalone)').matches
+              ? 'ホーム画面から起動'
+              : 'ブラウザで表示'}
+          </dd>
+        </div>
+        <div className="dl-row">
+          <dt>アプリのバージョン</dt>
+          <dd>{__APP_VERSION__}</dd>
+        </div>
+      </dl>
+    </section>
+  )
+}

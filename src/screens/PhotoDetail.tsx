@@ -1,4 +1,7 @@
 import { Async } from '../components/Async'
+import { Thumb } from '../components/Thumb'
+import { importSession } from '../import/session'
+import { useImportSession } from '../import/useImportSession'
 import { formatBytes, formatDateTime } from '../format'
 import { getAnalysis, getLatestReview } from '../db/repo'
 import { CHECK_STATUS_LABEL, REVIEW_STATUS_LABEL } from '../db/types'
@@ -9,6 +12,8 @@ const EXIF_LABEL = { present: 'あり', absent: 'なし', unreadable: '読み取
 const GPS_LABEL = { present: 'あり', absent: 'なし', unknown: '不明' }
 
 export function PhotoDetail({ analysisId }: { analysisId: string }) {
+  useImportSession()
+  const preview = importSession.getPreviewByAnalysis(analysisId)
   const { state } = useAsync(
     async () => ({
       analysis: await getAnalysis(analysisId),
@@ -27,10 +32,17 @@ export function PhotoDetail({ analysisId }: { analysisId: string }) {
                 ← 写真一覧へ戻る
               </a>
               <h1>{a.fileName}</h1>
-              <div className="preview" aria-label="写真プレビュー">
-                写真は保存していないため表示できません
-                <small>（取り込み中だけ表示する予定です）</small>
-              </div>
+              {preview ? (
+                <div className="preview">
+                  <Thumb bitmap={preview} label={`${a.fileName} のプレビュー（縮小）`} />
+                  <small>取り込みセッション中だけの縮小表示です</small>
+                </div>
+              ) : (
+                <div className="preview" aria-label="写真プレビュー">
+                  写真は保存していないため表示できません
+                  <small>（取り込みセッション中だけ表示します）</small>
+                </div>
+              )}
 
               <h2>基本情報・EXIF</h2>
               <dl className="dl">

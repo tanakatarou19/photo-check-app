@@ -4,6 +4,8 @@ import { NewImport } from './screens/NewImport'
 import { PhotoDetail } from './screens/PhotoDetail'
 import { SessionDetail, Sessions } from './screens/Sessions'
 import { Settings } from './screens/Settings'
+import { useEffect } from 'react'
+import { importSession } from './import/session'
 import { href, useRoute, type Route } from './router'
 
 const NAV: { route: Exclude<Route, { name: 'notFound' }>; label: string; match: Route['name'][] }[] = [
@@ -42,6 +44,18 @@ function Screen({ route }: { route: Route }) {
 
 export default function App() {
   const route = useRoute()
+
+  // 取り込み中の写真は、取り込み画面・その結果画面・写真詳細の間だけ保持する。
+  // それ以外の画面へ移ったら一時データを解放する。
+  useEffect(() => {
+    const { savedSessionId } = importSession.getSnapshot()
+    const keep =
+      route.name === 'import' ||
+      route.name === 'photo' ||
+      (route.name === 'session' && route.sessionId === savedSessionId)
+    if (!keep) importSession.release()
+  }, [route])
+
   return (
     <div className="app">
       <header className="header">写真確認支援アプリ</header>

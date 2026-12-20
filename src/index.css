@@ -88,3 +88,15 @@ h2 { font-size: 1.05rem; margin: 24px 0 8px; }
 .dialog::backdrop { background: rgba(0, 0, 0, 0.4); }
 .table th { white-space: nowrap; font-size: 0.8rem; }
 .table td:first-child { word-break: break-all; }
+.picker { margin-top: 4px; }
+.summary { margin: 16px 0 8px; font-weight: bold; }
+.items { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-direction: column; gap: 6px; }
+.item { display: flex; gap: 10px; align-items: center; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+.item.error { border-color: #f1b5ae; background: #fff7f6; }
+.item-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.item-body strong { word-break: break-all; font-size: 0.95rem; }
+.thumb { width: 64px; height: 48px; object-fit: cover; background: #e9ecef; border-radius: 4px; flex-shrink: 0; }
+.preview .thumb { width: 100%; max-width: 320px; height: auto; }
+.small-btn { min-height: 44px; padding: 0 10px; font-size: 0.85rem; }
+.notice p { margin: 0 0 8px; }
+.table .thumb { width: 48px; height: 36px; }

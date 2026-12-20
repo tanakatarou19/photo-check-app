@@ -1,4 +1,7 @@
 import { Async } from '../components/Async'
+import { Thumb } from '../components/Thumb'
+import { importSession } from '../import/session'
+import { useImportSession } from '../import/useImportSession'
 import { formatDateTime } from '../format'
 import { loadAll, type AllData } from '../db/repo'
 import { latestReviewByAnalysis } from '../db/stats'
@@ -65,6 +68,8 @@ export function Sessions() {
 /** 取り込み結果・写真一覧（1セッション分） */
 export function SessionDetail({ sessionId }: { sessionId: string }) {
   const { state } = useAsync(loadAll)
+  const temp = useImportSession()
+  const holding = temp.savedSessionId === sessionId
   return (
     <section>
       <a href={href({ name: 'sessions' })} className="back">
@@ -85,9 +90,18 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
               <p className="muted">
                 訪問日 {t.visitDate}・取り込み {formatDateTime(s.importedAt)}
               </p>
+              {holding && (
+                <div className="notice">
+                  <p>取り込みを保存しました。写真はこのセッションを終了するまでメモリ上だけで保持しています。</p>
+                  <button className="button" onClick={() => importSession.release()}>
+                    セッションを終了（写真を破棄）
+                  </button>
+                </div>
+              )}
               <table className="table">
                 <thead>
                   <tr>
+                    {holding && <th></th>}
                     <th>ファイル名</th>
                     <th>基本検査</th>
                     <th>詳細検査</th>
@@ -99,6 +113,11 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                     const r = latest.get(a.analysisId)
                     return (
                       <tr key={a.analysisId}>
+                        {holding && (
+                          <td>
+                            <Thumb bitmap={importSession.getPreviewByAnalysis(a.analysisId)} label={a.fileName} />
+                          </td>
+                        )}
                         <td>
                           <a href={href({ name: 'photo', analysisId: a.analysisId })}>
                             {a.fileName}
@@ -113,7 +132,7 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                 </tbody>
               </table>
               <p className="muted small">
-                写真本体は保存していません。写真の表示は取り込み中だけ行います。
+                写真本体は保存していません。写真の表示は取り込みセッション中だけ行います。
               </p>
             </>
           )

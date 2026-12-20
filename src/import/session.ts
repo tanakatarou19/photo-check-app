@@ -1,0 +1,222 @@
+import { detectFormat, FORMAT_LABEL, MAX_FILE_BYTES, SUPPORTED_FORMATS, type DetectedFormat } from './detect'
+
+// 取り込みセッション中だけ写真を一時保持する。
+// - File と縮小プレビュー（ImageBitmap）はメモリ上だけに置き、IndexedDB 等には保存しない。
+// - release() で参照を外し、ImageBitmap を close() する。
+
+export type ItemStatus = 'waiting' | 'reading' | 'ok' | 'error'
+
+export type ImportItem = {
+  id: string
+  fileName: string
+  fileSize: number
+  fileType: string
+  format: DetectedFormat | null
+  status: ItemStatus
+  error?: string
+}
+
+export type ImportMeta = {
+  groupNumber: string
+  destinationName: string
+  visitDate: string
+}
+
+export type ImportState = {
+  active: boolean
+  items: ImportItem[]
+  /** 保存後のセッションID（未保存なら null） */
+  savedSessionId: string | null
+}
+
+/** 画像デコード処理（テストで差し替えられるようにする） */
+export type Decoder = (file: File) => Promise<{ preview: ImageBitmap | null }>
+
+export const PREVIEW_WIDTH = 160
+
+export const defaultDecoder: Decoder = async (file) => {
+  // 縮小しながらデコードしてメモリ使用を抑える。開けなければ例外になる。
+  const preview = await createImageBitmap(file, { resizeWidth: PREVIEW_WIDTH, resizeQuality: 'low' })
+  return { preview }
+}
+
+type Entry = { item: ImportItem; file: File | null; preview: ImageBitmap | null }
+
+const fileKey = (f: File) => `${f.name}\u0000${f.size}\u0000${f.lastModified}`
+
+export class ImportSessionStore {
+  private entries: Entry[] = []
+  private savedSessionId: string | null = null
+  private itemByAnalysis = new Map<string, string>()
+  private listeners = new Set<() => void>()
+  private snapshot: ImportState = { active: false, items: [], savedSessionId: null }
+  private queue: Promise<void> = Promise.resolve()
+  private generation = 0
+  private decoder: Decoder
+  private seq = 0
+
+  constructor(decoder: Decoder = defaultDecoder) {
+    this.decoder = decoder
+  }
+
+  subscribe = (fn: () => void) => {
+    this.listeners.add(fn)
+    return () => this.listeners.delete(fn)
+  }
+
+  getSnapshot = (): ImportState => this.snapshot
+
+  private emit() {
+    this.snapshot = {
+      active: this.entries.length > 0 || this.savedSessionId !== null,
+      items: this.entries.map((e) => e.item),
+      savedSessionId: this.savedSessionId,
+    }
+    for (const fn of this.listeners) fn()
+  }
+
+  private update(id: string, patch: Partial<ImportItem>) {
+    const e = this.entries.find((x) => x.item.id === id)
+    if (!e) return
+    e.item = { ...e.item, ...patch }
+    this.emit()
+  }
+
+  getPreview(id: string): ImageBitmap | null {
+    return this.entries.find((e) => e.item.id === id)?.preview ?? null
+  }
+
+  /** 成功した写真の File（第3段階の検査で使う） */
+  getFile(id: string): File | null {
+    return this.entries.find((e) => e.item.id === id)?.file ?? null
+  }
+
+  /** 写真を追加し、1枚ずつ順番に読み込む */
+  addFiles(files: Iterable<File>): void {
+    const known = new Set(this.entries.filter((e) => e.file).map((e) => fileKey(e.file!)))
+    const gen = this.generation
+    for (const file of files) {
+      const id = `item-${++this.seq}`
+      const item: ImportItem = {
+        id,
+        fileName: file.name || '(名前なし)',
+        fileSize: file.size,
+        fileType: file.type,
+        format: null,
+        status: 'waiting',
+      }
+      if (known.has(fileKey(file))) {
+        this.entries.push({ item: { ...item, status: 'error', error: '同じファイルがすでに選ばれています' }, file: null, preview: null })
+        continue
+      }
+      known.add(fileKey(file))
+      const entry: Entry = { item, file, preview: null }
+      this.entries.push(entry)
+      this.queue = this.queue.then(() => this.readOne(entry, gen))
+    }
+    this.emit()
+  }
+
+  /** 読み込みが全部終わるまで待つ（テスト・保存前に使う） */
+  whenIdle(): Promise<void> {
+    return this.queue
+  }
+
+  private async readOne(entry: Entry, gen: number): Promise<void> {
+    if (gen !== this.generation || !this.entries.includes(entry) || !entry.file) return
+    const { id } = entry.item
+    this.update(id, { status: 'reading' })
+    const file = entry.file
+    try {
+      if (file.size === 0) throw new ReadError('ファイルが空です')
+      if (file.size > MAX_FILE_BYTES) throw new ReadError('ファイルが大きすぎます（50MBまで）')
+      const head = new Uint8Array(await file.slice(0, 16).arrayBuffer())
+      const format = detectFormat(head)
+      this.update(id, { format })
+      // HEIC/HEIF はブラウザが開ける場合だけ受け付ける（端末により異なる）
+      if (!SUPPORTED_FORMATS.includes(format) && format !== 'heic')
+        throw new ReadError('対応していない形式です（JPEG・PNG・WebP に対応）')
+      let preview: ImageBitmap | null
+      try {
+        preview = (await this.decoder(file)).preview
+      } catch {
+        throw new ReadError(
+          format === 'heic'
+            ? 'この端末のブラウザでは HEIC/HEIF 形式を開けません。JPEG に変換してください'
+            : `${FORMAT_LABEL[format]} として開けません。ファイルが壊れている可能性があります`,
+        )
+      }
+      // 読み込み中にキャンセル・削除された場合は、すぐ解放する
+      if (gen !== this.generation || !this.entries.includes(entry)) {
+        preview?.close()
+        return
+      }
+      entry.preview = preview
+      this.update(id, { status: 'ok', error: undefined })
+    } catch (e) {
+      if (gen !== this.generation || !this.entries.includes(entry)) return
+      entry.file = null // 失敗した写真は保持しない
+      this.update(id, {
+        status: 'error',
+        error: e instanceof ReadError ? e.message : '読み込み中にエラーが起きました',
+      })
+    }
+  }
+
+  /** 1件を一覧から外して解放する */
+  remove(id: string): void {
+    const i = this.entries.findIndex((e) => e.item.id === id)
+    if (i < 0) return
+    const [e] = this.entries.splice(i, 1)
+    e.preview?.close()
+    e.file = null
+    e.preview = null
+    this.emit()
+  }
+
+  /** 失敗した写真をまとめて外す */
+  removeFailed(): void {
+    for (const e of this.entries.filter((x) => x.item.status === 'error')) this.remove(e.item.id)
+  }
+
+  /** 保存後：成功した写真だけを残し、解析結果IDと結び付ける */
+  markSaved(sessionId: string, analysisIdByItem: Map<string, string>): void {
+    for (const e of this.entries.filter((x) => !analysisIdByItem.has(x.item.id))) this.remove(e.item.id)
+    this.savedSessionId = sessionId
+    this.itemByAnalysis = new Map([...analysisIdByItem].map(([item, analysis]) => [analysis, item]))
+    this.emit()
+  }
+
+  getPreviewByAnalysis(analysisId: string): ImageBitmap | null {
+    const itemId = this.itemByAnalysis.get(analysisId)
+    return itemId ? this.getPreview(itemId) : null
+  }
+
+  /** セッションを終了し、一時データをすべて解放する */
+  release(): void {
+    this.generation++
+    for (const e of this.entries) {
+      e.preview?.close()
+      e.preview = null
+      e.file = null
+    }
+    this.entries = []
+    this.savedSessionId = null
+    this.itemByAnalysis = new Map()
+    this.queue = Promise.resolve()
+    this.emit()
+  }
+
+  /** テスト用：保持している File・プレビューの数 */
+  heldCounts(): { files: number; previews: number } {
+    return {
+      files: this.entries.filter((e) => e.file).length,
+      previews: this.entries.filter((e) => e.preview).length,
+    }
+  }
+}
+
+class ReadError extends Error {}
+
+/** アプリ全体で1つだけの取り込みセッション */
+export const importSession = new ImportSessionStore()

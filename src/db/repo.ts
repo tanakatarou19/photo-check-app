@@ -82,6 +82,7 @@ export async function countAll(): Promise<Record<StoreName, number>> {
 
 // ---- 書き込み ----
 
+/** 判定を登録する。前の判定は消さずに残す（変更の履歴になる） */
 export async function putReview(input: {
   analysisId: string
   sessionId: string
@@ -89,19 +90,34 @@ export async function putReview(input: {
   comment?: string
   isSample?: boolean
 }): Promise<TeacherReview> {
-  const review: TeacherReview = {
-    reviewId: newId(),
-    analysisId: input.analysisId,
-    sessionId: input.sessionId,
-    reviewStatus: input.reviewStatus,
-    comment: input.comment ?? '',
-    reviewedAt: nowIso(),
-    isSample: input.isSample,
-  }
-  const tx = (await getDB()).transaction('reviews', 'readwrite', STRICT)
-  await tx.store.put(review)
-  await tx.done
+  const [review] = await putReviews({ ...input, targets: [input] })
   return review
+}
+
+export const COMMENT_MAX = 500
+
+/** 複数の写真に同じ判定をまとめて登録する（写真ごとに記録する） */
+export async function putReviews(input: {
+  targets: { analysisId: string; sessionId: string }[]
+  reviewStatus: ReviewStatus
+  comment?: string
+  isSample?: boolean
+}): Promise<TeacherReview[]> {
+  const reviewedAt = nowIso()
+  const comment = (input.comment ?? '').trim().slice(0, COMMENT_MAX)
+  const reviews: TeacherReview[] = input.targets.map((t) => ({
+    reviewId: newId(),
+    analysisId: t.analysisId,
+    sessionId: t.sessionId,
+    reviewStatus: input.reviewStatus,
+    comment,
+    reviewedAt,
+    isSample: input.isSample,
+  }))
+  const tx = (await getDB()).transaction('reviews', 'readwrite', STRICT)
+  await Promise.all(reviews.map((r) => tx.store.put(r)))
+  await tx.done
+  return reviews
 }
 
 // ---- 削除 ----
@@ -123,6 +139,49 @@ export async function deleteSampleData(): Promise<number> {
   }
   await tx.done
   return deleted
+}
+
+export type DeleteResult = Record<StoreName, number>
+
+/**
+ * 選んだ取り込みと、その写真の解析結果（ハッシュ・特徴値を含む）・判定を削除する。
+ * 取り込みが残らなくなった訪問先・グループも削除する。
+ */
+export async function deleteSessions(sessionIds: string[]): Promise<DeleteResult> {
+  const db = await getDB()
+  const tx = db.transaction(STORE_NAMES, 'readwrite', STRICT)
+  const result: DeleteResult = { groups: 0, visits: 0, sessions: 0, analyses: 0, reviews: 0 }
+  const touchedVisits = new Set<string>()
+  const touchedGroups = new Set<string>()
+  for (const id of new Set(sessionIds)) {
+    const session = await tx.objectStore('sessions').get(id)
+    if (!session) continue
+    touchedVisits.add(session.visitId)
+    touchedGroups.add(session.groupId)
+    for (const store of ['analyses', 'reviews'] as const) {
+      const keys = await tx.objectStore(store).index('bySessionId').getAllKeys(id)
+      for (const k of keys) await tx.objectStore(store).delete(k)
+      result[store] += keys.length
+    }
+    await tx.objectStore('sessions').delete(id)
+    result.sessions++
+  }
+  for (const visitId of touchedVisits) {
+    if ((await tx.objectStore('sessions').index('byVisitId').count(visitId)) > 0) continue
+    await tx.objectStore('visits').delete(visitId)
+    result.visits++
+  }
+  for (const groupId of touchedGroups) {
+    if ((await tx.objectStore('sessions').index('byGroupId').count(groupId)) > 0) continue
+    // 取り込みのない訪問先（登録だけのもの）もあわせて消す
+    const visitKeys = await tx.objectStore('visits').index('byGroupId').getAllKeys(groupId)
+    for (const k of visitKeys) await tx.objectStore('visits').delete(k)
+    result.visits += visitKeys.length
+    await tx.objectStore('groups').delete(groupId)
+    result.groups++
+  }
+  await tx.done
+  return result
 }
 
 /** 端末内の全データを削除する */

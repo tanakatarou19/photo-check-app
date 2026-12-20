@@ -3,7 +3,9 @@ import { Async } from '../components/Async'
 import { BasicCheckLimits } from '../components/Limits'
 import { Thumb } from '../components/Thumb'
 import { formatBytes, formatDateTime } from '../format'
-import { loadAll } from '../db/repo'
+import { loadAll, putReview } from '../db/repo'
+import { ReviewForm } from '../components/ReviewForm'
+import { ReviewHistory } from '../components/ReviewHistory'
 import { latestReviewByAnalysis } from '../db/stats'
 import { CHECK_STATUS_LABEL, REVIEW_STATUS_LABEL } from '../db/types'
 import { importSession } from '../import/session'
@@ -27,7 +29,7 @@ function aspect(w: number | null, h: number | null): string {
 export function PhotoDetail({ analysisId }: { analysisId: string }) {
   const temp = useImportSession()
   const live = temp.checks[analysisId]
-  const { state } = useAsync(loadAll, `${analysisId}:${live ?? ''}`)
+  const { state, reload } = useAsync(loadAll, `${analysisId}:${live ?? ''}`)
   const preview = importSession.getPreviewByAnalysis(analysisId)
   const gps = importSession.getGps(analysisId)
 
@@ -157,11 +159,23 @@ export function PhotoDetail({ analysisId }: { analysisId: string }) {
 
               <h2>教員判定</h2>
               <p>
-                {review
-                  ? `${REVIEW_STATUS_LABEL[review.reviewStatus]}（${formatDateTime(review.reviewedAt)}）`
-                  : '未確認'}
+                現在：
+                <strong>
+                  {review
+                    ? `${REVIEW_STATUS_LABEL[review.reviewStatus]}（${formatDateTime(review.reviewedAt)}）`
+                    : '未確認'}
+                </strong>
               </p>
               {review?.comment && <p className="muted">{review.comment}</p>}
+              <p className="muted small">検査結果は参考情報です。判定は写真や提出状況を見て、先生が決めてください。</p>
+              <ReviewForm
+                submitLabel={review ? '判定を変更する' : '判定を登録する'}
+                onSubmit={async (reviewStatus, comment) => {
+                  await putReview({ analysisId, sessionId: a.sessionId, reviewStatus, comment })
+                  reload()
+                }}
+              />
+              <ReviewHistory reviews={data.reviews.filter((r) => r.analysisId === analysisId)} />
             </>
           )
         }}

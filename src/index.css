@@ -110,3 +110,19 @@ h2 { font-size: 1.05rem; margin: 24px 0 8px; }
 .audit { list-style: none; padding: 0; margin: 8px 0 0; background: #fff; border: 1px solid var(--border); border-radius: 8px; }
 .audit li { display: flex; gap: 10px; padding: 10px 12px; border-bottom: 1px solid #eef0f2; }
 .audit small { display: block; color: var(--muted); font-size: 0.85rem; }
+
+/* 教員判定 */
+.chip { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #c8d3dc; border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.chip input { margin: 0; }
+.chip.active { border-color: var(--primary, #1f5f8b); background: #e8f1f8; font-weight: 600; }
+.chip.active.deficient { border-color: var(--danger); background: #fdecec; }
+.chip.active.recheck { border-color: #b7791f; background: #fff4d6; }
+.review-form textarea { width: 100%; box-sizing: border-box; font: inherit; }
+.history-list { list-style: none; padding: 0; margin: 8px 0; }
+.history-list li { border-bottom: 1px solid #e3e8ec; padding: 6px 0; }
+.select-cell { width: 2.5em; text-align: center; }
+.review-form .chip { flex-direction: row; font-weight: normal; }
+.review-form .chip input { min-height: 0; }
+.list li.selectable { display: flex; align-items: center; gap: 8px; }
+.list li.selectable input { width: 24px; height: 24px; flex: none; }
+.select-cell input { width: 22px; height: 22px; }

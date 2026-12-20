@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { Async } from '../components/Async'
+import { ConfirmDialog } from '../components/ConfirmDialog'
+import { ReviewForm } from '../components/ReviewForm'
 import { Thumb } from '../components/Thumb'
 import { importSession } from '../import/session'
 import { useImportSession } from '../import/useImportSession'
-import { formatDateTime } from '../format'
-import { loadAll, type AllData } from '../db/repo'
+import { deletedSummary, formatDateTime } from '../format'
+import { deleteSessions, loadAll, putReviews, type AllData } from '../db/repo'
 import { latestReviewByAnalysis } from '../db/stats'
 import { findMatches } from '../checks/compare'
 import { BasicCheckLimits } from '../components/Limits'
@@ -27,10 +30,26 @@ function sessionTitle(data: AllData, s: ImportSession) {
 
 /** 提出・解析一覧（取り込みセッションの一覧） */
 export function Sessions() {
-  const { state } = useAsync(loadAll)
+  const { state, reload } = useAsync(loadAll)
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [confirm, setConfirm] = useState(false)
+  const [message, setMessage] = useState('')
+  const toggle = (id: string) =>
+    setSelected((s) => {
+      const n = new Set(s)
+      if (n.has(id)) n.delete(id)
+      else n.add(id)
+      return n
+    })
   return (
     <section>
       <h1>提出・解析一覧</h1>
+      {message && (
+        <p className="summary" role="status">
+          {message}
+        </p>
+      )}
       <Async state={state}>
         {(data) => {
           const sessions = [...data.sessions].sort((a, b) =>
@@ -42,12 +61,74 @@ export function Sessions() {
                 まだデータがありません。設定画面で仮データを作ると表示を確認できます。
               </p>
             )
+          const photoCount = data.analyses.filter((a) => selected.has(a.sessionId)).length
           return (
+            <>
+            <div className="row">
+              {selecting ? (
+                <>
+                  <button
+                    className="button"
+                    onClick={() =>
+                      setSelected(selected.size === sessions.length ? new Set() : new Set(sessions.map((s) => s.sessionId)))
+                    }
+                  >
+                    {selected.size === sessions.length ? 'すべて外す' : 'すべて選ぶ'}
+                  </button>
+                  <button className="button danger" disabled={selected.size === 0} onClick={() => setConfirm(true)}>
+                    選んだ {selected.size} 件を削除
+                  </button>
+                  <button
+                    className="button"
+                    onClick={() => {
+                      setSelecting(false)
+                      setSelected(new Set())
+                    }}
+                  >
+                    やめる
+                  </button>
+                </>
+              ) : (
+                <button className="button" onClick={() => setSelecting(true)}>
+                  選んで削除
+                </button>
+              )}
+            </div>
+            <ConfirmDialog
+              open={confirm}
+              title="選んだ取り込みを削除しますか？"
+              message={`取り込み ${selected.size} 件と、その写真 ${photoCount} 枚の解析結果（ハッシュ値などを含む）・判定を、この端末から削除します。元に戻せません。`}
+              confirmLabel="削除する"
+              danger
+              onCancel={() => setConfirm(false)}
+              onConfirm={() => {
+                setConfirm(false)
+                const ids = [...selected]
+                if (ids.includes(importSession.getSnapshot().savedSessionId ?? '')) importSession.release()
+                void deleteSessions(ids).then(
+                  (r) => {
+                    setMessage(deletedSummary(r))
+                    setSelected(new Set())
+                    setSelecting(false)
+                    reload()
+                  },
+                  (e: unknown) => setMessage(`削除できませんでした：${e instanceof Error ? e.message : String(e)}`),
+                )
+              }}
+            />
             <ul className="list">
               {sessions.map((s) => {
                 const t = sessionTitle(data, s)
                 return (
-                  <li key={s.sessionId}>
+                  <li key={s.sessionId} className={selecting ? 'selectable' : undefined}>
+                    {selecting && (
+                      <input
+                        type="checkbox"
+                        aria-label={`${t.title} を選ぶ`}
+                        checked={selected.has(s.sessionId)}
+                        onChange={() => toggle(s.sessionId)}
+                      />
+                    )}
                     <a href={href({ name: 'session', sessionId: s.sessionId })}>
                       <strong>{t.title}</strong>
                       <span className="muted">
@@ -60,6 +141,7 @@ export function Sessions() {
                 )
               })}
             </ul>
+            </>
           )
         }}
       </Async>
@@ -77,7 +159,10 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
   const finished = Object.values(liveChecks).filter((c) => c === 'done' || c === 'error').length
   const total = Object.keys(liveChecks).length
   // 検査が1枚終わるごとに読み直す
-  const { state } = useAsync(loadAll, `${sessionId}:${finished}`)
+  const { state, reload } = useAsync(loadAll, `${sessionId}:${finished}`)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   return (
     <section>
       <a href={href({ name: 'sessions' })} className="back">
@@ -114,6 +199,16 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
               <table className="table">
                 <thead>
                   <tr>
+                    <th className="select-cell">
+                      <input
+                        type="checkbox"
+                        aria-label="すべての写真を選ぶ"
+                        checked={photos.length > 0 && selected.size === photos.length}
+                        onChange={() =>
+                          setSelected(selected.size === photos.length ? new Set() : new Set(photos.map((p) => p.analysisId)))
+                        }
+                      />
+                    </th>
                     {holding && <th></th>}
                     <th>ファイル名</th>
                     <th>基本検査</th>
@@ -130,6 +225,21 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                     const similar = matches.length - exact
                     return (
                       <tr key={a.analysisId}>
+                        <td className="select-cell">
+                          <input
+                            type="checkbox"
+                            aria-label={`${a.fileName} を選ぶ`}
+                            checked={selected.has(a.analysisId)}
+                            onChange={() =>
+                              setSelected((cur) => {
+                                const n = new Set(cur)
+                                if (n.has(a.analysisId)) n.delete(a.analysisId)
+                                else n.add(a.analysisId)
+                                return n
+                              })
+                            }
+                          />
+                        </td>
                         {holding && (
                           <td>
                             <Thumb bitmap={importSession.getPreviewByAnalysis(a.analysisId)} label={a.fileName} />
@@ -165,7 +275,53 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
               <p className="muted small">
                 写真本体は保存していません。写真の表示は取り込みセッション中だけ行います。
               </p>
+
+              <h2>選んだ写真にまとめて判定</h2>
+              <p className="muted small">
+                {selected.size === 0
+                  ? '表の左の欄で写真を選んでください（いちばん上の欄ですべて選べます）。'
+                  : `${selected.size} 枚を選んでいます。写真ごとに同じ判定を記録します。あとから1枚ずつ変更できます。`}
+              </p>
+              <ReviewForm
+                submitLabel={`選んだ ${selected.size} 枚に登録する`}
+                disabled={selected.size === 0}
+                onSubmit={async (reviewStatus, comment) => {
+                  await putReviews({
+                    targets: [...selected].map((analysisId) => ({ analysisId, sessionId })),
+                    reviewStatus,
+                    comment,
+                  })
+                  setSelected(new Set())
+                  reload()
+                }}
+              />
+
               <BasicCheckLimits />
+
+              <h2>この取り込みの削除</h2>
+              <p className="muted small">確認が終わったら、写真の解析結果（ハッシュ値などを含む）と判定をこの端末から削除できます。</p>
+              <button className="button danger" onClick={() => setConfirmDelete(true)}>
+                この取り込みを削除
+              </button>
+              {deleteError && <p className="error">{deleteError}</p>}
+              <ConfirmDialog
+                open={confirmDelete}
+                title="この取り込みを削除しますか？"
+                message={`${t.title}（${t.visitDate}）の写真 ${photos.length} 枚の解析結果・判定を削除します。元に戻せません。`}
+                confirmLabel="削除する"
+                danger
+                onCancel={() => setConfirmDelete(false)}
+                onConfirm={() => {
+                  setConfirmDelete(false)
+                  if (holding) importSession.release()
+                  void deleteSessions([sessionId]).then(
+                    () => {
+                      location.hash = href({ name: 'sessions' })
+                    },
+                    (e: unknown) => setDeleteError(`削除できませんでした：${e instanceof Error ? e.message : String(e)}`),
+                  )
+                }}
+              />
             </>
           )
         }}

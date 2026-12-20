@@ -23,12 +23,23 @@ export type ImportMeta = {
   visitDate: string
 }
 
+export type CheckState = 'waiting' | 'running' | 'done' | 'error' | 'interrupted'
+
 export type ImportState = {
   active: boolean
   items: ImportItem[]
   /** 保存後のセッションID（未保存なら null） */
   savedSessionId: string | null
+  /** 基本検査の進み具合（解析結果IDごと） */
+  checks: Record<string, CheckState>
 }
+
+/** 基本検査の実行関数（テストで差し替えられるようにする） */
+export type CheckRunner = (
+  analysisId: string,
+  file: File,
+  format: DetectedFormat,
+) => Promise<{ gps: { latitude: number; longitude: number } | null }>
 
 /** 画像デコード処理（テストで差し替えられるようにする） */
 export type Decoder = (file: File, format: DetectedFormat) => Promise<{ preview: ImageBitmap | null }>
@@ -59,7 +70,10 @@ export class ImportSessionStore {
   private savedSessionId: string | null = null
   private itemByAnalysis = new Map<string, string>()
   private listeners = new Set<() => void>()
-  private snapshot: ImportState = { active: false, items: [], savedSessionId: null }
+  private snapshot: ImportState = { active: false, items: [], savedSessionId: null, checks: {} }
+  private checks: Record<string, CheckState> = {}
+  /** 位置情報はセッション中だけメモリに置く（保存しない） */
+  private gpsByAnalysis = new Map<string, { latitude: number; longitude: number }>()
   private queue: Promise<void> = Promise.resolve()
   private generation = 0
   private decoder: Decoder
@@ -81,6 +95,7 @@ export class ImportSessionStore {
       active: this.entries.length > 0 || this.savedSessionId !== null,
       items: this.entries.map((e) => e.item),
       savedSessionId: this.savedSessionId,
+      checks: { ...this.checks },
     }
     for (const fn of this.listeners) fn()
   }
@@ -196,13 +211,58 @@ export class ImportSessionStore {
     this.emit()
   }
 
+  getGps(analysisId: string): { latitude: number; longitude: number } | null {
+    return this.gpsByAnalysis.get(analysisId) ?? null
+  }
+
+  /** 保存済みの写真に基本検査を1枚ずつ実行する。セッション終了で中断する */
+  async runChecks(runner: CheckRunner): Promise<void> {
+    const gen = this.generation
+    const targets = [...this.itemByAnalysis].map(([analysisId, itemId]) => ({ analysisId, itemId }))
+    for (const t of targets) this.checks[t.analysisId] = 'waiting'
+    this.emit()
+    for (const t of targets) {
+      if (gen !== this.generation) return
+      const entry = this.entries.find((e) => e.item.id === t.itemId)
+      if (!entry?.file || !entry.item.format) {
+        this.checks[t.analysisId] = 'error'
+        this.emit()
+        continue
+      }
+      this.checks[t.analysisId] = 'running'
+      this.emit()
+      try {
+        const { gps } = await runner(t.analysisId, entry.file, entry.item.format)
+        if (gen !== this.generation) return
+        if (gps) this.gpsByAnalysis.set(t.analysisId, gps)
+        this.checks[t.analysisId] = 'done'
+      } catch {
+        if (gen !== this.generation) return
+        this.checks[t.analysisId] = 'error'
+      }
+      this.emit()
+    }
+  }
+
+  /** 検査が終わる前にセッションを終えたとき、未完了の写真ID */
+  pendingChecks(): string[] {
+    return Object.entries(this.checks)
+      .filter(([, s]) => s === 'waiting' || s === 'running')
+      .map(([id]) => id)
+  }
+
   getPreviewByAnalysis(analysisId: string): ImageBitmap | null {
     const itemId = this.itemByAnalysis.get(analysisId)
     return itemId ? this.getPreview(itemId) : null
   }
 
   /** セッションを終了し、一時データをすべて解放する */
+  /** 検査途中でセッションを終えたときに呼ばれる（未完了の解析結果ID） */
+  onInterrupted: ((analysisIds: string[]) => void) | null = null
+
   release(): void {
+    const pending = this.pendingChecks()
+    if (pending.length) this.onInterrupted?.(pending)
     this.generation++
     for (const e of this.entries) {
       e.preview?.close()
@@ -212,6 +272,8 @@ export class ImportSessionStore {
     this.entries = []
     this.savedSessionId = null
     this.itemByAnalysis = new Map()
+    this.checks = {}
+    this.gpsByAnalysis.clear()
     this.queue = Promise.resolve()
     this.emit()
   }

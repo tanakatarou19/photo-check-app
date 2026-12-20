@@ -55,6 +55,14 @@ export type PhotoAnalysis = SampleFlag & {
   capturedAt: string | null
   gpsStatus: GpsStatus
   metadataSummary: string | null
+  /** EXIF 等から読んだ補助情報（位置の緯度・経度は保存しない） */
+  metadata?: {
+    make: string | null
+    model: string | null
+    software: string | null
+    /** ファイル内の更新日時（EXIF DateTime） */
+    modifiedAt: string | null
+  }
   basicCheckResult: CheckResult
   aiResult: CheckResult
   destinationResult: CheckResult

@@ -1,7 +1,7 @@
 {
   "name": "photo-check-app",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
     "check:sw": "node scripts/check-sw-cache.mjs"
   },
   "dependencies": {
+    "exifreader": "^4.58.0",
     "idb": "^8.0.4",
     "libheif-js": "^1.23.7",
     "react": "^19.3.1",

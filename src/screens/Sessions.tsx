@@ -5,6 +5,8 @@ import { useImportSession } from '../import/useImportSession'
 import { formatDateTime } from '../format'
 import { loadAll, type AllData } from '../db/repo'
 import { latestReviewByAnalysis } from '../db/stats'
+import { findMatches } from '../checks/compare'
+import { BasicCheckLimits } from '../components/Limits'
 import {
   CHECK_STATUS_LABEL,
   REVIEW_STATUS_LABEL,
@@ -66,10 +68,16 @@ export function Sessions() {
 }
 
 /** 取り込み結果・写真一覧（1セッション分） */
+const CHECK_LIVE_LABEL = { waiting: '待機中', running: '検査中', done: '完了', error: 'エラー', interrupted: '中断' }
+
 export function SessionDetail({ sessionId }: { sessionId: string }) {
-  const { state } = useAsync(loadAll)
   const temp = useImportSession()
   const holding = temp.savedSessionId === sessionId
+  const liveChecks = holding ? temp.checks : {}
+  const finished = Object.values(liveChecks).filter((c) => c === 'done' || c === 'error').length
+  const total = Object.keys(liveChecks).length
+  // 検査が1枚終わるごとに読み直す
+  const { state } = useAsync(loadAll, `${sessionId}:${finished}`)
   return (
     <section>
       <a href={href({ name: 'sessions' })} className="back">
@@ -90,6 +98,11 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
               <p className="muted">
                 訪問日 {t.visitDate}・取り込み {formatDateTime(s.importedAt)}
               </p>
+              {holding && total > 0 && (
+                <p className="summary" role="status">
+                  基本検査 {finished} / {total} 枚{finished < total ? '・検査中…' : '・完了'}
+                </p>
+              )}
               {holding && (
                 <div className="notice">
                   <p>取り込みを保存しました。写真はこのセッションを終了するまでメモリ上だけで保持しています。</p>
@@ -104,13 +117,17 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                     {holding && <th></th>}
                     <th>ファイル名</th>
                     <th>基本検査</th>
-                    <th>詳細検査</th>
+                    <th>一致・類似</th>
                     <th>教員判定</th>
                   </tr>
                 </thead>
                 <tbody>
                   {photos.map((a) => {
                     const r = latest.get(a.analysisId)
+                    const live = liveChecks[a.analysisId]
+                    const matches = a.basicCheckResult.status === 'done' ? findMatches(a, data.analyses) : []
+                    const exact = matches.filter((m) => m.kind === 'exact').length
+                    const similar = matches.length - exact
                     return (
                       <tr key={a.analysisId}>
                         {holding && (
@@ -123,8 +140,22 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                             {a.fileName}
                           </a>
                         </td>
-                        <td>{CHECK_STATUS_LABEL[a.basicCheckResult.status]}</td>
-                        <td>{CHECK_STATUS_LABEL[a.aiResult.status]}</td>
+                        <td>
+                          {live && live !== 'done' ? CHECK_LIVE_LABEL[live] : CHECK_STATUS_LABEL[a.basicCheckResult.status]}
+                        </td>
+                        <td>
+                          {a.basicCheckResult.status !== 'done'
+                            ? '—'
+                            : matches.length === 0
+                              ? 'なし'
+                              : (
+                                  <span className="warn">
+                                    {exact > 0 && `同一 ${exact}`}
+                                    {exact > 0 && similar > 0 && '・'}
+                                    {similar > 0 && `類似 ${similar}`}
+                                  </span>
+                                )}
+                        </td>
                         <td>{r ? REVIEW_STATUS_LABEL[r.reviewStatus] : '未確認'}</td>
                       </tr>
                     )
@@ -134,6 +165,7 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
               <p className="muted small">
                 写真本体は保存していません。写真の表示は取り込みセッション中だけ行います。
               </p>
+              <BasicCheckLimits />
             </>
           )
         }}

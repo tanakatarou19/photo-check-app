@@ -117,7 +117,7 @@ describe('取り込みセッション（一時データ）', () => {
     store.release()
     expect(bitmaps.every((b) => b.closed)).toBe(true)
     expect(store.heldCounts()).toEqual({ files: 0, previews: 0 })
-    expect(store.getSnapshot()).toEqual({ active: false, items: [], savedSessionId: null })
+    expect(store.getSnapshot()).toEqual({ active: false, items: [], savedSessionId: null, checks: {} })
   })
 
   it('読み込み途中でキャンセルしても、後から届いたプレビューは閉じられる', async () => {

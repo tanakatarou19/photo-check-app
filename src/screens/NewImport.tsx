@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { defaultCheckRunner } from '../checks/run'
 import { Thumb } from '../components/Thumb'
 import { formatBytes } from '../format'
 import { FORMAT_LABEL } from '../import/detect'
@@ -67,6 +68,8 @@ export function NewImport() {
       await importSession.whenIdle()
       const { sessionId, analysisIdByItem } = await saveImport(meta, importSession.getSnapshot().items)
       importSession.markSaved(sessionId, analysisIdByItem)
+      // 取り込み後に基本検査を自動で実行する（完了を待たずに結果画面へ移る）
+      void importSession.runChecks(defaultCheckRunner)
       location.hash = href({ name: 'session', sessionId })
     } catch (e) {
       setErrors([`保存できませんでした：${e instanceof Error ? e.message : String(e)}`])

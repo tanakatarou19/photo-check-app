@@ -1,31 +1,54 @@
+import { findMatches } from '../checks/compare'
 import { Async } from '../components/Async'
+import { BasicCheckLimits } from '../components/Limits'
 import { Thumb } from '../components/Thumb'
+import { formatBytes, formatDateTime } from '../format'
+import { loadAll } from '../db/repo'
+import { latestReviewByAnalysis } from '../db/stats'
+import { CHECK_STATUS_LABEL, REVIEW_STATUS_LABEL } from '../db/types'
 import { importSession } from '../import/session'
 import { useImportSession } from '../import/useImportSession'
-import { formatBytes, formatDateTime } from '../format'
-import { getAnalysis, getLatestReview } from '../db/repo'
-import { CHECK_STATUS_LABEL, REVIEW_STATUS_LABEL } from '../db/types'
 import { href } from '../router'
 import { useAsync } from '../useAsync'
 
-const EXIF_LABEL = { present: 'あり', absent: 'なし', unreadable: '読み取れない', unknown: '不明' }
+const EXIF_LABEL = { present: 'あり', absent: 'なし', unreadable: '取得不能', unknown: '未検査' }
 const GPS_LABEL = { present: 'あり', absent: 'なし', unknown: '不明' }
 
+function gcd(a: number, b: number): number {
+  return b ? gcd(b, a % b) : a
+}
+function aspect(w: number | null, h: number | null): string {
+  if (!w || !h) return '—'
+  const g = gcd(w, h)
+  const r = (w / h).toFixed(2)
+  return w / g <= 50 ? `${w / g}:${h / g}（${r}）` : r
+}
+
 export function PhotoDetail({ analysisId }: { analysisId: string }) {
-  useImportSession()
+  const temp = useImportSession()
+  const live = temp.checks[analysisId]
+  const { state } = useAsync(loadAll, `${analysisId}:${live ?? ''}`)
   const preview = importSession.getPreviewByAnalysis(analysisId)
-  const { state } = useAsync(
-    async () => ({
-      analysis: await getAnalysis(analysisId),
-      review: await getLatestReview(analysisId),
-    }),
-    analysisId,
-  )
+  const gps = importSession.getGps(analysisId)
+
   return (
     <section>
       <Async state={state}>
-        {({ analysis: a, review }) => {
+        {(data) => {
+          const a = data.analyses.find((x) => x.analysisId === analysisId)
           if (!a) return <p className="error">この写真の記録は見つかりません。</p>
+          const review = latestReviewByAnalysis(data.reviews).get(analysisId)
+          const done = a.basicCheckResult.status === 'done'
+          const matches = done ? findMatches(a, data.analyses) : []
+          const sessions = new Map(data.sessions.map((s) => [s.sessionId, s]))
+          const groups = new Map(data.groups.map((g) => [g.groupId, g]))
+          const visits = new Map(data.visits.map((v) => [v.visitId, v]))
+          const where = (sessionId: string) => {
+            const s = sessions.get(sessionId)
+            const g = s && groups.get(s.groupId)
+            const v = s && visits.get(s.visitId)
+            return `グループ ${g?.groupNumber ?? '?'}・${v?.destinationName ?? '?'}（${v?.visitDate ?? '?'}）`
+          }
           return (
             <>
               <a href={href({ name: 'session', sessionId: a.sessionId })} className="back">
@@ -44,45 +67,82 @@ export function PhotoDetail({ analysisId }: { analysisId: string }) {
                 </div>
               )}
 
-              <h2>基本情報・EXIF</h2>
+              <h2>基本検査</h2>
+              <p>
+                {live === 'running' || live === 'waiting' ? '検査中…' : CHECK_STATUS_LABEL[a.basicCheckResult.status]}
+                {a.basicCheckResult.summary && <small className="block muted">{a.basicCheckResult.summary}</small>}
+              </p>
+
+              <h2>同一・類似の候補</h2>
+              {!done ? (
+                <p className="muted">基本検査が終わると表示されます。</p>
+              ) : matches.length === 0 ? (
+                <p>この端末に記録された写真の中には、候補はありませんでした。</p>
+              ) : (
+                <ul className="list">
+                  {matches.map((m) => (
+                    <li key={m.analysis.analysisId}>
+                      <a href={href({ name: 'photo', analysisId: m.analysis.analysisId })}>
+                        <strong className="warn">
+                          {m.kind === 'exact' ? '同一候補（SHA-256 が一致）' : `類似候補（違い ${m.distance} / 64）`}
+                        </strong>
+                        <span>{m.analysis.fileName}</span>
+                        <span className="muted small">
+                          {where(m.analysis.sessionId)}
+                          {m.analysis.sessionId === a.sessionId && '・同じ取り込み'}
+                        </span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <h2>画像の基本情報</h2>
               <dl className="dl">
                 <dt>形式</dt>
-                <dd>{a.fileType}</dd>
-                <dt>サイズ</dt>
+                <dd>{a.fileType || '—'}</dd>
+                <dt>ファイルサイズ</dt>
                 <dd>{formatBytes(a.fileSize)}</dd>
-                <dt>縦横</dt>
+                <dt>幅 × 高さ</dt>
                 <dd>{a.width && a.height ? `${a.width} × ${a.height}` : '—'}</dd>
+                <dt>縦横比</dt>
+                <dd>{aspect(a.width, a.height)}</dd>
+              </dl>
+
+              <h2>EXIF</h2>
+              <dl className="dl">
                 <dt>EXIF</dt>
                 <dd>{EXIF_LABEL[a.exifStatus]}</dd>
                 <dt>撮影日時</dt>
-                <dd>{a.capturedAt?.replace('T', ' ') ?? '—'}</dd>
+                <dd>{a.exifStatus === 'present' ? (a.capturedAt ?? '記録なし') : '—'}</dd>
+                <dt>ファイル内の更新日時</dt>
+                <dd>{a.metadata?.modifiedAt ?? '—'}</dd>
+                <dt>機種</dt>
+                <dd>{[a.metadata?.make, a.metadata?.model].filter(Boolean).join(' ') || '—'}</dd>
+                <dt>ソフト</dt>
+                <dd>{a.metadata?.software ?? '—'}</dd>
                 <dt>位置情報</dt>
-                <dd>{GPS_LABEL[a.gpsStatus]}</dd>
-                <dt>メモ</dt>
-                <dd>{a.metadataSummary ?? '—'}</dd>
+                <dd>
+                  {GPS_LABEL[a.gpsStatus]}
+                  {gps && (
+                    <small>
+                      緯度 {gps.latitude.toFixed(5)}、経度 {gps.longitude.toFixed(5)}
+                      （この取り込み中だけ表示し、保存しません）
+                    </small>
+                  )}
+                </dd>
               </dl>
 
-              <h2>検査</h2>
+              <h2>詳細検査</h2>
               <dl className="dl">
-                <dt>基本検査</dt>
-                <dd>
-                  {CHECK_STATUS_LABEL[a.basicCheckResult.status]}
-                  {a.basicCheckResult.summary && <small>{a.basicCheckResult.summary}</small>}
-                </dd>
-                <dt>完全一致・類似</dt>
-                <dd>{a.sha256 ? '計算済み' : '未計算'}</dd>
                 <dt>AI検査</dt>
                 <dd>{CHECK_STATUS_LABEL[a.aiResult.status]}</dd>
                 <dt>訪問先照合</dt>
                 <dd>{CHECK_STATUS_LABEL[a.destinationResult.status]}</dd>
               </dl>
-              <div className="row">
-                <button className="button" disabled>AI検査を実行</button>
-                <button className="button" disabled>訪問先照合を実行</button>
-              </div>
-              <p className="muted small">
-                検査は後の段階で実装します。検査結果は判断の参考であり、不正を断定するものではありません。
-              </p>
+              <p className="muted small">詳細検査は後の段階で実装します。</p>
+
+              <BasicCheckLimits />
 
               <h2>教員判定</h2>
               <p>

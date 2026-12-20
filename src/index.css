@@ -100,3 +100,8 @@ h2 { font-size: 1.05rem; margin: 24px 0 8px; }
 .small-btn { min-height: 44px; padding: 0 10px; font-size: 0.85rem; }
 .notice p { margin: 0 0 8px; }
 .table .thumb { width: 48px; height: 36px; }
+.warn { color: #9a5b00; font-weight: bold; }
+.block { display: block; }
+.limits { margin: 16px 0; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.limits summary { cursor: pointer; font-weight: bold; min-height: 32px; }
+.limits ul { padding-left: 1.2em; font-size: 0.9rem; }

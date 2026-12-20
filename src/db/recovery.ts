@@ -1,4 +1,4 @@
-import { getDB } from './db'
+import { getDB, STRICT } from './db'
 import { nowIso } from './repo'
 
 export const INTERRUPTED_MESSAGE =
@@ -10,7 +10,7 @@ export const INTERRUPTED_MESSAGE =
  */
 export async function markInterruptedChecks(): Promise<number> {
   const db = await getDB()
-  const tx = db.transaction('analyses', 'readwrite')
+  const tx = db.transaction('analyses', 'readwrite', STRICT)
   let n = 0
   let cursor = await tx.store.openCursor()
   while (cursor) {

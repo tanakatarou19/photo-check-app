@@ -84,3 +84,9 @@ export async function closeDB(): Promise<void> {
   db.close()
   dbPromise = null
 }
+
+/**
+ * 書き込みはディスクへの書き込み完了まで待つ（Chrome の既定は relaxed で、
+ * 直後にアプリが強制終了されると保存内容が失われることがある）
+ */
+export const STRICT = { durability: 'strict' } as const

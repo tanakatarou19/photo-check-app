@@ -1,4 +1,4 @@
-import { getDB } from '../db/db'
+import { getDB, STRICT } from '../db/db'
 import { newId, nowIso } from '../db/repo'
 import type { Group, ImportSession, PhotoAnalysis, Visit } from '../db/types'
 import type { ImportItem, ImportMeta } from './session'
@@ -32,7 +32,7 @@ export async function saveImport(
   const now = nowIso()
 
   const db = await getDB()
-  const tx = db.transaction(['groups', 'visits', 'sessions', 'analyses'], 'readwrite')
+  const tx = db.transaction(['groups', 'visits', 'sessions', 'analyses'], 'readwrite', STRICT)
 
   let group: Group | undefined = (
     await tx.objectStore('groups').index('byGroupNumber').getAll(groupNumber)

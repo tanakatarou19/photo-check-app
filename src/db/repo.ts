@@ -1,4 +1,4 @@
-import { getDB, STORE_NAMES, type StoreName } from './db'
+import { getDB, STORE_NAMES, STRICT, type StoreName } from './db'
 import type {
   Group,
   ImportSession,
@@ -98,7 +98,9 @@ export async function putReview(input: {
     reviewedAt: nowIso(),
     isSample: input.isSample,
   }
-  await (await getDB()).put('reviews', review)
+  const tx = (await getDB()).transaction('reviews', 'readwrite', STRICT)
+  await tx.store.put(review)
+  await tx.done
   return review
 }
 
@@ -107,7 +109,7 @@ export async function putReview(input: {
 /** 仮データ（isSample）だけを削除する。削除した件数を返す */
 export async function deleteSampleData(): Promise<number> {
   const db = await getDB()
-  const tx = db.transaction(STORE_NAMES, 'readwrite')
+  const tx = db.transaction(STORE_NAMES, 'readwrite', STRICT)
   let deleted = 0
   for (const name of STORE_NAMES) {
     let cursor = await tx.objectStore(name).openCursor()
@@ -126,7 +128,7 @@ export async function deleteSampleData(): Promise<number> {
 /** 端末内の全データを削除する */
 export async function deleteAllData(): Promise<void> {
   const db = await getDB()
-  const tx = db.transaction(STORE_NAMES, 'readwrite')
+  const tx = db.transaction(STORE_NAMES, 'readwrite', STRICT)
   await Promise.all(STORE_NAMES.map((s) => tx.objectStore(s).clear()))
   await tx.done
 }
@@ -134,7 +136,7 @@ export async function deleteAllData(): Promise<void> {
 /** 動作確認用：仮データの「要再確認」を「確認済み」に更新する。更新件数を返す */
 export async function updateSampleReviews(): Promise<number> {
   const db = await getDB()
-  const tx = db.transaction('reviews', 'readwrite')
+  const tx = db.transaction('reviews', 'readwrite', STRICT)
   let updated = 0
   let cursor = await tx.store.openCursor()
   while (cursor) {

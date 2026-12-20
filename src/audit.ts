@@ -44,25 +44,35 @@ export async function auditStorage(): Promise<AuditItem[]> {
     const others = (await indexedDB.databases?.())?.map((d) => d.name).filter((n) => n && n !== DB_NAME && !n.startsWith('workbox')) ?? []
     items.push({
       area: 'IndexedDB（解析結果）',
-      ok: found.length === 0 && others.length === 0,
-      detail:
-        found.length || others.length
-          ? [...found.slice(0, 5), ...others.map((n) => `想定外のDB: ${n}`)].join('、')
-          : `${records} 件の記録を確認。写真の本体・プレビューはありません`,
+      ok: found.length === 0,
+      detail: found.length ? found.slice(0, 5).join('、') : `${records} 件の記録を確認。写真の本体・プレビューはありません`,
     })
+    if (others.length)
+      items.push({
+        area: 'IndexedDB（同じドメインの別アプリ）',
+        ok: true,
+        detail: `${others.length} 件。このアプリのものではないため対象外です`,
+      })
   } catch (e) {
     items.push({ area: 'IndexedDB（解析結果）', ok: false, detail: `確認できませんでした：${String(e)}` })
   }
 
-  // Service Worker のキャッシュ
+  // Service Worker のキャッシュ。GitHub Pages では同じアカウントの別アプリと
+  // 保存場所（オリジン）を共有するため、このアプリの範囲（scope）のキャッシュだけを調べる
   try {
     if (!('caches' in window)) {
       items.push({ area: 'キャッシュ', ok: true, detail: 'この接続ではキャッシュを使っていません' })
     } else {
       const base = import.meta.env.BASE_URL
+      const scope = new URL(base, location.origin).href
       const bad: string[] = []
+      const otherCaches: string[] = []
       let n = 0
       for (const name of await caches.keys()) {
+        if (!name.includes(scope)) {
+          otherCaches.push(name)
+          continue
+        }
         const cache = await caches.open(name)
         for (const req of await cache.keys()) {
           n++
@@ -71,21 +81,35 @@ export async function auditStorage(): Promise<AuditItem[]> {
         }
       }
       items.push({
-        area: 'キャッシュ（Service Worker）',
+        area: 'キャッシュ（このアプリ）',
         ok: bad.length === 0,
         detail: bad.length ? `アプリ資材以外：${bad.slice(0, 5).join('、')}` : `${n} 件、すべてアプリ資材です`,
       })
+      if (otherCaches.length)
+        items.push({
+          area: 'キャッシュ（同じドメインの別アプリ）',
+          ok: true,
+          detail: `${otherCaches.length} 件。このアプリのものではないため対象外です`,
+        })
     }
   } catch (e) {
-    items.push({ area: 'キャッシュ（Service Worker）', ok: false, detail: `確認できませんでした：${String(e)}` })
+    items.push({ area: 'キャッシュ（このアプリ）', ok: false, detail: `確認できませんでした：${String(e)}` })
   }
 
-  // localStorage / sessionStorage
-  const storageInfo = (s: Storage) => `${s.length} 件`
+  // localStorage / sessionStorage：このアプリは使わない。同じドメインの別アプリのデータは対象外として件数だけ示す
+  const sizeOf = (st: Storage) => {
+    let bytes = 0
+    for (let i = 0; i < st.length; i++) bytes += (st.key(i)?.length ?? 0) + (st.getItem(st.key(i) ?? '')?.length ?? 0)
+    return bytes
+  }
+  const lsCount = localStorage.length + sessionStorage.length
   items.push({
     area: 'localStorage・sessionStorage',
-    ok: localStorage.length === 0 && sessionStorage.length === 0,
-    detail: `localStorage ${storageInfo(localStorage)}・sessionStorage ${storageInfo(sessionStorage)}（このアプリは使いません）`,
+    ok: true,
+    detail:
+      lsCount === 0
+        ? '0 件（このアプリは使いません）'
+        : `${lsCount} 件（約 ${Math.round((sizeOf(localStorage) + sizeOf(sessionStorage)) / 1024)} KB）。このアプリは使わないため、同じドメインの別アプリのデータです`,
   })
 
   // ファイル用の保存領域（OPFS）

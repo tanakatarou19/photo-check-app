@@ -1,4 +1,4 @@
-import { getDB } from '../db/db'
+import { getDB, STRICT } from '../db/db'
 import { nowIso } from '../db/repo'
 import type { PhotoAnalysis } from '../db/types'
 import type { DetectedFormat } from '../import/detect'
@@ -56,7 +56,8 @@ export function summarize(r: BasicResult): string {
 /** 検査結果を保存する（写真本体・緯度経度は保存しない） */
 export async function saveBasicResult(analysisId: string, r: BasicResult): Promise<PhotoAnalysis> {
   const db = await getDB()
-  const cur = await db.get('analyses', analysisId)
+  const tx = db.transaction('analyses', 'readwrite', STRICT)
+  const cur = await tx.store.get(analysisId)
   if (!cur) throw new Error('解析結果が見つかりません')
   const next: PhotoAnalysis = {
     ...cur,
@@ -80,13 +81,15 @@ export async function saveBasicResult(analysisId: string, r: BasicResult): Promi
     },
     analyzedAt: nowIso(),
   }
-  await db.put('analyses', next)
+  await tx.store.put(next)
+  await tx.done
   return next
 }
 
 export async function markCheckError(analysisId: string, message: string): Promise<void> {
   const db = await getDB()
-  const cur = await db.get('analyses', analysisId)
-  if (!cur) return
-  await db.put('analyses', { ...cur, basicCheckResult: { status: 'error', summary: message }, analyzedAt: nowIso() })
+  const tx = db.transaction('analyses', 'readwrite', STRICT)
+  const cur = await tx.store.get(analysisId)
+  if (cur) await tx.store.put({ ...cur, basicCheckResult: { status: 'error', summary: message }, analyzedAt: nowIso() })
+  await tx.done
 }

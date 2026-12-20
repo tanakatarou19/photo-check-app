@@ -1,4 +1,4 @@
-import { getDB, STORE_NAMES } from './db'
+import { getDB, STORE_NAMES, STRICT } from './db'
 import { newId, nowIso } from './repo'
 import type {
   CheckResult,
@@ -45,7 +45,7 @@ const REVIEW_CYCLE: (ReviewStatus | null)[] = [
 
 export async function createSampleData(): Promise<void> {
   const db = await getDB()
-  const tx = db.transaction(STORE_NAMES, 'readwrite')
+  const tx = db.transaction(STORE_NAMES, 'readwrite', STRICT)
   const now = nowIso()
   let photoIndex = 0
 

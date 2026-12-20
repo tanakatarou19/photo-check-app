@@ -1,4 +1,5 @@
 import { detectFormat, FORMAT_LABEL, MAX_FILE_BYTES, SUPPORTED_FORMATS, type DetectedFormat } from './detect'
+import { decodeHeic } from './heic'
 
 // 取り込みセッション中だけ写真を一時保持する。
 // - File と縮小プレビュー（ImageBitmap）はメモリ上だけに置き、IndexedDB 等には保存しない。
@@ -30,14 +31,23 @@ export type ImportState = {
 }
 
 /** 画像デコード処理（テストで差し替えられるようにする） */
-export type Decoder = (file: File) => Promise<{ preview: ImageBitmap | null }>
+export type Decoder = (file: File, format: DetectedFormat) => Promise<{ preview: ImageBitmap | null }>
 
 export const PREVIEW_WIDTH = 160
 
-export const defaultDecoder: Decoder = async (file) => {
+export const defaultDecoder: Decoder = async (file, format) => {
+  const opts: ImageBitmapOptions = { resizeWidth: PREVIEW_WIDTH, resizeQuality: 'low' }
+  if (format === 'heic') {
+    // ブラウザが開ければそのまま使い、開けなければ libheif で変換する
+    try {
+      return { preview: await createImageBitmap(file, opts) }
+    } catch {
+      const data = await decodeHeic(file)
+      return { preview: await createImageBitmap(data, opts) }
+    }
+  }
   // 縮小しながらデコードしてメモリ使用を抑える。開けなければ例外になる。
-  const preview = await createImageBitmap(file, { resizeWidth: PREVIEW_WIDTH, resizeQuality: 'low' })
-  return { preview }
+  return { preview: await createImageBitmap(file, opts) }
 }
 
 type Entry = { item: ImportItem; file: File | null; preview: ImageBitmap | null }
@@ -133,16 +143,15 @@ export class ImportSessionStore {
       const head = new Uint8Array(await file.slice(0, 16).arrayBuffer())
       const format = detectFormat(head)
       this.update(id, { format })
-      // HEIC/HEIF はブラウザが開ける場合だけ受け付ける（端末により異なる）
-      if (!SUPPORTED_FORMATS.includes(format) && format !== 'heic')
-        throw new ReadError('対応していない形式です（JPEG・PNG・WebP に対応）')
+      if (!SUPPORTED_FORMATS.includes(format))
+        throw new ReadError('対応していない形式です（JPEG・PNG・WebP・HEIC に対応）')
       let preview: ImageBitmap | null
       try {
-        preview = (await this.decoder(file)).preview
+        preview = (await this.decoder(file, format)).preview
       } catch {
         throw new ReadError(
           format === 'heic'
-            ? 'この端末のブラウザでは HEIC/HEIF 形式を開けません。JPEG に変換してください'
+            ? 'HEIC/HEIF として開けません。ファイルが壊れている可能性があります'
             : `${FORMAT_LABEL[format]} として開けません。ファイルが壊れている可能性があります`,
         )
       }

@@ -14,6 +14,7 @@
 | Lint | oxlint | Vite標準テンプレートの構成 |
 | IndexedDB | idb 8（ISC、約1.5KB） | 小さく、DBのバージョン管理（upgrade）を扱える |
 | 画面の切り替え | 自作（`#/` 付きURL） | 6画面なら十分。GitHub Pagesで再読み込みしても404にならない |
+| HEIC/HEIF | libheif-js（LGPL-3.0、約2MB・gzip約730KB） | Android Chrome は HEIC を開けないため端末内で変換。HEICを選んだときだけ読み込む。改変せずに利用し、ライセンス全文を `public/licenses/` に同梱 |
 | テスト | Vitest + fake-indexeddb（開発時のみ） | Viteと同じ設定で動き、IndexedDBをNode上で試せる |
 
 Service Worker がキャッシュするのは、ビルド済みのアプリ資材（HTML・JS・CSS・アイコン）だけです。実行時キャッシュは設定していないため、提出写真はキャッシュされません。

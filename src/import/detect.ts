@@ -2,7 +2,7 @@
 
 export type DetectedFormat = 'jpeg' | 'png' | 'webp' | 'heic' | 'unknown'
 
-export const SUPPORTED_FORMATS: DetectedFormat[] = ['jpeg', 'png', 'webp']
+export const SUPPORTED_FORMATS: DetectedFormat[] = ['jpeg', 'png', 'webp', 'heic']
 
 export const FORMAT_LABEL: Record<DetectedFormat, string> = {
   jpeg: 'JPEG',

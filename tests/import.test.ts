@@ -71,7 +71,7 @@ describe('取り込みセッション（一時データ）', () => {
     expect(st['a.jpg'].status).toBe('ok')
     expect(st['b.png'].status).toBe('ok')
     expect(st['c.webp'].status).toBe('ok')
-    expect(st['d.heic'].error).toMatch(/HEIC/)
+    expect(st['d.heic'].error).toMatch(/HEIC\/HEIF として開けません/)
     expect(st['e.pdf'].error).toMatch(/対応していない形式/)
     expect(st['broken.jpg'].error).toMatch(/壊れている/)
     expect(st['empty.jpg'].error).toMatch(/空/)

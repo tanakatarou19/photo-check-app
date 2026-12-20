@@ -183,6 +183,16 @@ export function Settings() {
           <dd>{__APP_VERSION__}</dd>
         </div>
       </dl>
+
+      <h2>使用しているライブラリ</h2>
+      <ul className="notes small">
+        <li>React（MIT）、idb（ISC）、Workbox（MIT）</li>
+        <li>
+          libheif-js（LGPL-3.0）：HEIC/HEIF 写真の変換に使用（端末内で処理）。
+          <a href={`${import.meta.env.BASE_URL}licenses/libheif-js-LGPL-3.0.txt`}>ライセンス全文</a>・
+          <a href="https://github.com/catdad-experiments/libheif-js">ソースコード</a>
+        </li>
+      </ul>
     </section>
   )
 }

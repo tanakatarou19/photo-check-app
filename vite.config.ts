@@ -52,6 +52,8 @@ export default defineConfig({
         // 提出写真は対象外（実行時キャッシュは設定しない）。
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
         runtimeCaching: [],
+        // HEIC 変換部品（約2MB）もオフラインで使えるようにアプリ資材として保存する
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,
       },
@@ -60,6 +62,8 @@ export default defineConfig({
     }),
   ],
   // 同じWi-FiのGalaxyからアクセスできるようにLANへ公開する
+  // HEIC 変換部品（libheif-js）は約2MBの単独チャンクになるため警告の基準を上げる
+  build: { chunkSizeWarningLimit: 2200 },
   server: { host: true, port: 5173, strictPort: true, https },
   preview: { host: true, port: 4173, strictPort: true, https },
 })

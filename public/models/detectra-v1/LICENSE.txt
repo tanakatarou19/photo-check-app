@@ -1,4 +1,0 @@
-detectra-v1 (https://huggingface.co/TensorFold/detectra-v1, revision 2bbc31161daa46932e05ee6f96e7016ee817bbde)
-License: MIT (as declared in the model card).
-Fine-tuned from Community Forensics ViT-S (https://huggingface.co/OwensLab/commfor-model-384), MIT-licensed according to the model card.
-model.onnx sha256: 1414b9aafaa01a644ed706224973f09b53a1388282104409862df9893b1b962b

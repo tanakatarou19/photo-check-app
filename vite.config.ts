@@ -66,8 +66,6 @@ export default defineConfig({
   // 同じWi-FiのGalaxyからアクセスできるようにLANへ公開する
   // HEIC 変換部品（libheif-js）は約2MBの単独チャンクになるため警告の基準を上げる
   build: { chunkSizeWarningLimit: 2200 },
-  // ONNX Runtime は wasm を自分で読み込むため、開発サーバーの事前変換から外す
-  optimizeDeps: { exclude: ['onnxruntime-web'] },
   server: { host: true, port: 5173, strictPort: true, https },
   preview: { host: true, port: 4173, strictPort: true, https },
 })

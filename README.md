@@ -16,8 +16,6 @@
 | 画面の切り替え | 自作（`#/` 付きURL） | 6画面なら十分。GitHub Pagesで再読み込みしても404にならない |
 | HEIC/HEIF | libheif-js（LGPL-3.0、約2MB・gzip約730KB） | Android Chrome は HEIC を開けないため端末内で変換。HEICを選んだときだけ読み込む。改変せずに利用し、ライセンス全文を `public/licenses/` に同梱 |
 | EXIF | ExifReader（MPL-2.0、gzip約50KB） | 更新が続いていて、JPEG・HEIC・PNG・WebP に対応 |
-| AI判定（検証中） | ONNX Runtime Web（MIT、wasm 約29MB・gzip約7MB） | 判定モデルを端末内で実行（WebGPU または WASM、1スレッド）。検証画面を開いたときだけ読み込む |
-| 判定モデル（検証中） | detectra-v1（MIT、44MB）、imdet pe_tiny（Apache-2.0、12.5MB） | `public/models/` に同梱し、同じ公開場所から取得（SHA-256 を確認）。ライセンスと NOTICE を同梱 |
 | SHA-256 / pHash | Web Crypto / 自作 | 追加ライブラリなし |
 | テスト | Vitest + fake-indexeddb（開発時のみ） | Viteと同じ設定で動き、IndexedDBをNode上で試せる |
 
@@ -107,17 +105,11 @@ pHash の違い（0〜64）が **10 以下** を「類似候補」としてい�
 
 実際の写真、とくに同じ場所で続けて撮った写真では、別の写真でも違いが小さくなることがあります。実写で確かめてから調整します。
 
-## AI判定の検証（第5段階）
+## AI判定（第5段階の結果）
 
-設定 →「AI判定の検証画面を開く」（`#/ai-lab`）。自分で用意した試験用画像を「実写 / AI編集 / AI生成」に分けて選び、次を比べる。結果は保存せず、画面を離れると消える。
+写真に書き込まれた AI 編集・生成の記録（IPTC DigitalSourceType、C2PA）の有無を読み取る（`src/checks/aiMeta.ts`）。試験では AI 画像すべてで記録が見つかり、実写では0件だったが、スクリーンショットや LINE 通常画質では記録が消える。記録がなくても AI 不使用とは言えない。
 
-- AI編集の記録：IPTC DigitalSourceType（trainedAlgorithmicMedia など）と C2PA の有無
-- detectra-v1：短辺440→中央384、ImageNet正規化、sigmoid、しきい値0.65
-- pe_tiny：短辺256→中央256、0〜1、softmax の fake、しきい値0.5
-
-PC の Python 版（onnxruntime + Pillow）と同じ画像で比べ、確率の差は数ポイント以内（縮小方法の違い）だった。
-
-モデルファイルと wasm は Service Worker のプリキャッシュに入れない（オフラインでは検証画面のみ使えない）。
+端末内の判定モデル2種（detectra-v1、imdet pe_tiny）を ONNX Runtime Web で試したが、AI 画像10枚のうち検出は0枚・2枚で精度不足のため搭載しない。
 
 ## 写真の一時データ
 

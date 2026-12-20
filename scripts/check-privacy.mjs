@@ -13,8 +13,7 @@ const rules = [
   [/getDirectory\(\)\.|createWritable/, 'ファイル保存領域（OPFS）に書き込んでいる'],
 ]
 // 監査処理は読み取りのみなので caches.open を許可する
-// モデルの読み込みは同一オリジンの GET のみなので fetch を許可する
-const allow = { 'audit.ts': [2], 'ai/loader.ts': [4] }
+const allow = { 'audit.ts': [2] }
 
 const errors = []
 const walk = (dir) => {

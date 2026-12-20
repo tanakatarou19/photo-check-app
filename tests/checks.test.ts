@@ -211,3 +211,18 @@ describe('検査の実行と中断', () => {
     expect(interrupted.sort()).toEqual(['A', 'B'])
   })
 })
+
+import { findAiMetadata } from '../src/checks/aiMeta'
+
+describe('AI編集の記録', () => {
+  const buf = (s: string) => new TextEncoder().encode(s).buffer as ArrayBuffer
+  it('IPTC DigitalSourceType と C2PA を見つける', () => {
+    expect(findAiMetadata(buf('xx<Iptc4xmpExt:DigitalSourceType>http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia</x>'))).toMatchObject({ digitalSource: 'generated', c2pa: false })
+    expect(findAiMetadata(buf('..compositeWithTrainedAlgorithmicMedia..')).digitalSource).toBe('composite')
+    expect(findAiMetadata(buf('\0\0\0\x20jumd\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\x03c2pa\0')).c2pa).toBe(true)
+    expect(findAiMetadata(buf('ordinary jpeg data c2pa jumbled'))).toEqual({ digitalSource: 'none', c2pa: false, hints: [] })
+  })
+  it('普通の写真では何も見つからない', () => {
+    expect(findAiMetadata(fixture('with-exif.jpg')).digitalSource).toBe('none')
+  })
+})

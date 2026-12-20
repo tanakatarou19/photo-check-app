@@ -1,3 +1,4 @@
+import { href } from '../router'
 import { useState } from 'react'
 import { Async } from '../components/Async'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -187,8 +188,11 @@ export function Settings() {
         }}
       />
 
-      <h2>AIモデル</h2>
-      <p>未搭載（後の段階で実現性を検証します）</p>
+      <h2>AIモデル（検証中）</h2>
+      <p>
+        取り込んだ写真にはまだ使っていません。試験用の画像で精度と速さを確かめています。
+        <a href={href({ name: 'aiLab' })}>AI判定の検証画面を開く</a>
+      </p>
 
       <h2>保存と削除について</h2>
       <ul className="notes">
@@ -227,6 +231,14 @@ export function Settings() {
           libheif-js（LGPL-3.0）：HEIC/HEIF 写真の変換に使用（端末内で処理）。
           <a href={`${import.meta.env.BASE_URL}licenses/libheif-js-LGPL-3.0.txt`}>ライセンス全文</a>・
           <a href="https://github.com/catdad-experiments/libheif-js">ソースコード</a>
+        </li>
+        <li>ONNX Runtime Web（MIT）：AI判定モデルの実行に使用（端末内で処理）</li>
+        <li>
+          detectra-v1（MIT）：<a href={`${import.meta.env.BASE_URL}models/detectra-v1/LICENSE.txt`}>ライセンス</a>
+        </li>
+        <li>
+          imdet pe_tiny（Apache-2.0）：<a href={`${import.meta.env.BASE_URL}models/pe-tiny/LICENSE.txt`}>ライセンス</a>・
+          <a href={`${import.meta.env.BASE_URL}models/pe-tiny/NOTICE.txt`}>NOTICE</a>
         </li>
       </ul>
     </section>

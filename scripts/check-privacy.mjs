@@ -13,7 +13,8 @@ const rules = [
   [/getDirectory\(\)\.|createWritable/, 'ファイル保存領域（OPFS）に書き込んでいる'],
 ]
 // 監査処理は読み取りのみなので caches.open を許可する
-const allow = { 'audit.ts': [2] }
+// モデルの読み込みは同一オリジンの GET のみなので fetch を許可する
+const allow = { 'audit.ts': [2], 'ai/loader.ts': [4] }
 
 const errors = []
 const walk = (dir) => {
@@ -23,7 +24,7 @@ const walk = (dir) => {
     else if (/\.(ts|tsx)$/.test(e.name)) {
       const src = fs.readFileSync(p, 'utf-8')
       rules.forEach(([re, msg], i) => {
-        if ((allow[e.name] ?? []).includes(i)) return
+        if ((allow[path.relative(root, p).split(path.sep).join('/')] ?? []).includes(i)) return
         if (re.test(src)) errors.push(`${path.relative(root, p)}: ${msg}`)
       })
     }

@@ -9,6 +9,7 @@ export type Route =
   | { name: 'photo'; analysisId: string }
   | { name: 'history' }
   | { name: 'settings' }
+  | { name: 'aiLab' }
   | { name: 'notFound' }
 
 export function parseHash(hash: string): Route {
@@ -28,6 +29,8 @@ export function parseHash(hash: string): Route {
       return second ? { name: 'notFound' } : { name: 'history' }
     case 'settings':
       return second ? { name: 'notFound' } : { name: 'settings' }
+    case 'ai-lab':
+      return second ? { name: 'notFound' } : { name: 'aiLab' }
     default:
       return { name: 'notFound' }
   }
@@ -41,6 +44,8 @@ export function href(route: Exclude<Route, { name: 'notFound' }>): string {
       return `#/sessions/${encodeURIComponent(route.sessionId)}`
     case 'photo':
       return `#/photos/${encodeURIComponent(route.analysisId)}`
+    case 'aiLab':
+      return '#/ai-lab'
     default:
       return `#/${route.name}`
   }

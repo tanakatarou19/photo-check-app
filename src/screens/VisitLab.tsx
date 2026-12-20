@@ -10,7 +10,8 @@ import { href } from '../router'
 type Row = {
   no: number
   format: string
-  text?: string
+  text: string
+  dropped?: number
   textMatch?: TextMatch
   ocrMs?: number
   nearest?: { distance: number; image: number }
@@ -83,7 +84,7 @@ export function VisitLab() {
       for (let i = 0; i < files.length; i++) {
         if (cancelled.current) return
         setStatus(`照合中 ${i + 1}/${files.length}`)
-        const row: Row = { no: i + 1, format: '', verdict: 'failed' }
+        const row: Row = { no: i + 1, format: '', text: '', verdict: 'failed' }
         try {
           const photo = await openPhoto(files[i])
           row.format = photo.format
@@ -96,9 +97,12 @@ export function VisitLab() {
             }
             if (ocr) {
               const r = await ocr.read(photo.image)
-              row.text = r.text.trim()
+              row.text = r.clearText.trim()
+              row.dropped = r.dropped
               row.ocrMs = r.ms
-              row.textMatch = matchText(r.text, candidates)
+              // 確からしい文字で探し、見つからなければ読み取った文字すべてで探す
+              const clear = matchText(r.clearText, candidates)
+              row.textMatch = clear.kind !== 'none' ? clear : matchText(r.text, candidates)
             }
             row.verdict = verdictFor(row.textMatch ?? { kind: 'none' }, !!ocr)
           } finally {
@@ -234,10 +238,13 @@ export function VisitLab() {
                         : r.textMatch
                           ? `${TEXT_LABEL[r.textMatch.kind]}${r.textMatch.name ? `（${r.textMatch.name}）` : ''}`
                           : '-'}
-                      {r.text ? (
+                      {r.text || r.dropped ? (
                         <details>
                           <summary className="muted small">読み取った文字</summary>
-                          <span className="small">{r.text.slice(0, 200)}</span>
+                          <span className="small" style={{ whiteSpace: 'pre-wrap' }}>
+                            {r.text.slice(0, 200) || '（確からしい文字なし）'}
+                          </span>
+                          {r.dropped ? <span className="muted small">（模様などを見誤った可能性が高い {r.dropped} 語は省略）</span> : null}
                         </details>
                       ) : null}
                     </td>

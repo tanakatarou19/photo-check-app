@@ -70,3 +70,12 @@ describe('公開情報の取得', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })
+
+describe('読み取った文字の整理', async () => {
+  const { confidentText } = await import('../src/visit/ocr')
+  it('確からしい語だけを残し、記号だけの語は外す', () => {
+    const w = (text: string, confidence: number) => ({ text, confidence })
+    const blocks = [{ paragraphs: [{ lines: [{ words: [w('みどり', 90), w('科学館', 75), w('ン', 20)] }, { words: [w(']', 95), w('*', 80)] }] }] }]
+    expect(confidentText(blocks)).toEqual({ text: 'みどり 科学館', dropped: 3 })
+  })
+})

@@ -56,15 +56,23 @@ export function VisitLab() {
       info = await fetchPlace(name)
       if (!info) setPlaceError('該当する記事が見つかりませんでした')
       else {
-        for (let i = 0; i < info.images.length; i++) {
-          if (cancelled.current) return
-          setStatus(`公開画像を確認中 ${i + 1}/${info.images.length}`)
-          try {
-            info.images[i].phash = await hashPublicImage(info.images[i])
-          } catch (e) {
-            info.images[i].error = e instanceof Error ? e.message : String(e)
+        // 2枚ずつ並べて取得する（Wikimedia の負荷に配慮）
+        let done = 0
+        const imgs = info.images
+        const next = { i: 0 }
+        const worker = async () => {
+          while (next.i < imgs.length && !cancelled.current) {
+            const img = imgs[next.i++]
+            try {
+              img.phash = await hashPublicImage(img)
+            } catch (e) {
+              img.error = e instanceof Error ? e.message : String(e)
+            }
+            setStatus(`公開画像を確認中 ${++done}/${imgs.length}`)
           }
         }
+        await Promise.all([worker(), worker()])
+        if (cancelled.current) return
         setPlace({ ...info })
       }
     } catch (e) {
@@ -252,6 +260,7 @@ export function VisitLab() {
                       {r.nearest ? (
                         <>
                           違い {r.nearest.distance}
+                          <span className="muted small">（最も近い画像：{img?.title}）</span>
                           {r.nearest.distance <= SIMILAR_THRESHOLD && (
                             <>
                               {' '}

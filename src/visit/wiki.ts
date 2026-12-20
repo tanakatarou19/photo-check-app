@@ -5,7 +5,8 @@ import { PHASH_INPUT, phashFromGray, toGray } from '../checks/phash'
 const API = 'https://ja.wikipedia.org/w/api.php'
 const IMAGE_HOSTS = ['thumb.wikimedia.org', 'upload.wikimedia.org']
 const HEADERS = { 'Api-User-Agent': 'photo-check-app (https://github.com/tanakatarou19/photo-check-app)' }
-export const MAX_IMAGES = 20
+// 記事に載っている写真は多くても数十枚のため、最大60枚まで確認する（記事の代表画像を先頭にする）
+export const MAX_IMAGES = 60
 
 export type PublicImage = {
   title: string
@@ -42,6 +43,7 @@ type Page = {
   coordinates?: { lat: number; lon: number; primary?: boolean }[]
   imageinfo?: { thumburl?: string; descriptionurl?: string; mime?: string; extmetadata?: Record<string, { value: string }> }[]
   index?: number
+  pageimage?: string
 }
 const pagesOf = (d: unknown): Page[] => ((d as { query?: { pages?: Page[] } }).query?.pages ?? [])
 
@@ -49,7 +51,7 @@ const stripTags = (s: string) => s.replace(/<[^>]*>/g, '').trim()
 
 /** 記事を探す（記事名が一致すればそれ、なければ検索の1件目） */
 async function findArticle(name: string): Promise<Page | null> {
-  const props = { prop: 'coordinates|info', inprop: 'url', redirects: '1' }
+  const props = { prop: 'coordinates|info|pageimages', inprop: 'url', piprop: 'name', redirects: '1' }
   const exact = pagesOf(await api({ titles: name, ...props })).find((p) => !p.missing)
   if (exact) return exact
   const found = pagesOf(await api({ generator: 'search', gsrsearch: name, gsrlimit: '1', ...props }))
@@ -61,8 +63,11 @@ export async function fetchPlace(name: string): Promise<PlaceInfo | null> {
   if (!query) return null
   const article = await findArticle(query)
   if (!article) return null
-  const files = pagesOf(
-    await api({
+  // 縮小版の URL は1回の問い合わせで返る数に上限があるため、続きがあれば最大3回まで問い合わせる
+  const files: Page[] = []
+  let cont: Record<string, string> = {}
+  for (let round = 0; round < 3; round++) {
+    const d = (await api({
       generator: 'images',
       titles: article.title,
       gimlimit: '50',
@@ -70,15 +75,26 @@ export async function fetchPlace(name: string): Promise<PlaceInfo | null> {
       iiprop: 'url|mime|extmetadata',
       iiurlwidth: '500',
       iiextmetadatafilter: 'LicenseShortName|Artist',
-    }),
-  )
+      ...cont,
+    })) as { continue?: Record<string, string> }
+    files.push(...pagesOf(d))
+    if (!d.continue) break
+    cont = d.continue
+  }
+  // 続きの問い合わせでは同じファイルが情報なしで重ねて返ることがあるため、情報のあるものを残す
+  const byTitle = new Map<string, Page>()
+  for (const f of files) if (!byTitle.get(f.title)?.imageinfo?.[0]?.thumburl) byTitle.set(f.title, f)
+  files.splice(0, files.length, ...byTitle.values())
+  const lead = article.pageimage?.replace(/_/g, ' ')
+  const fileName = (f: Page) => f.title.replace(/^(ファイル|File):/, '')
+  files.sort((a, b) => Number(fileName(b) === lead) - Number(fileName(a) === lead))
   const images: PublicImage[] = []
   for (const f of files) {
     const ii = f.imageinfo?.[0]
     // ロゴや地図などの図（SVG）は写真と比べないので除く
     if (!ii?.thumburl || !/^image\/(jpeg|png|webp)$/.test(ii.mime ?? '')) continue
     images.push({
-      title: f.title.replace(/^(ファイル|File):/, ''),
+      title: fileName(f),
       thumbUrl: ii.thumburl,
       pageUrl: ii.descriptionurl ?? '',
       license: ii.extmetadata?.LicenseShortName?.value ?? '不明',

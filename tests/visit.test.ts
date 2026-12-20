@@ -61,6 +61,24 @@ describe('公開情報の取得', () => {
     }
   })
 
+  it('記事の代表画像を先頭にし、続きの問い合わせもまとめる', async () => {
+    const info = (t: string) => ({ title: `ファイル:${t}`, imageinfo: [{ thumburl: `https://thumb.wikimedia.org/${t}`, mime: 'image/jpeg' }] })
+    let round = 0
+    vi.stubGlobal('fetch', vi.fn(async (input: URL | string) => {
+      const url = new URL(String(input))
+      if (url.searchParams.get('generator') !== 'images')
+        return new Response(JSON.stringify({ query: { pages: [{ title: '公園', pageimage: 'Lead_photo.jpg' }] } }))
+      round++
+      const body = round === 1
+        ? { continue: { iicontinue: 'x', continue: '||' }, query: { pages: [info('a.jpg'), { title: 'ファイル:Lead photo.jpg' }] } }
+        : { query: { pages: [{ title: 'ファイル:a.jpg' }, info('Lead photo.jpg')] } }
+      return new Response(JSON.stringify(body))
+    }))
+    const place = await fetchPlace('公園')
+    expect(round).toBe(2)
+    expect(place?.images.map((i) => i.title)).toEqual(['Lead photo.jpg', 'a.jpg'])
+  })
+
   it('想定外の場所の画像は取得しない', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)

@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors'
 import { useEffect, useId, useRef, useState } from 'react'
 import { defaultCheckRunner } from '../checks/run'
 import { Thumb } from '../components/Thumb'
@@ -73,7 +74,7 @@ export function NewImport() {
       void importSession.runChecks(defaultCheckRunner)
       location.hash = href({ name: 'session', sessionId })
     } catch (e) {
-      setErrors([`保存できませんでした：${e instanceof Error ? e.message : String(e)}`])
+      setErrors([`保存できませんでした：${errorMessage(e)}`])
     } finally {
       setSaving(false)
     }

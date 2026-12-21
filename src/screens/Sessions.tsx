@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors'
 import { useRef, useState } from 'react'
 import { runDestinationCheck } from '../visit/check'
 import { Async } from '../components/Async'
@@ -113,7 +114,7 @@ export function Sessions() {
                     setSelecting(false)
                     reload()
                   },
-                  (e: unknown) => setMessage(`削除できませんでした：${e instanceof Error ? e.message : String(e)}`),
+                  (e: unknown) => setMessage(`削除できませんでした：${errorMessage(e)}`),
                 )
               }}
             />
@@ -331,8 +332,11 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                         () => gen !== runGen.current || importSession.getSnapshot().savedSessionId !== sessionId,
                       )
                         .then(
-                          (r) => setDestStatus(`照合が終わりました（${r.done} 枚）。${r.placeError ?? `使った記事：${r.place?.title}`}`),
-                          (e: unknown) => setDestStatus(`照合できませんでした：${e instanceof Error ? e.message : String(e)}`),
+                          (r) =>
+                            setDestStatus(
+                              `照合が終わりました（${r.done} 枚）。${r.placeError ?? `使った記事：${r.place?.title}`}${r.ocrError ? `。${r.ocrError}` : ''}`,
+                            ),
+                          (e: unknown) => setDestStatus(`照合できませんでした：${errorMessage(e)}`),
                         )
                         .finally(() => {
                           setDestRunning(false)
@@ -376,7 +380,7 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                     () => {
                       location.hash = href({ name: 'sessions' })
                     },
-                    (e: unknown) => setDeleteError(`削除できませんでした：${e instanceof Error ? e.message : String(e)}`),
+                    (e: unknown) => setDeleteError(`削除できませんでした：${errorMessage(e)}`),
                   )
                 }}
               />

@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors'
 import { useState } from 'react'
 import { Async } from '../components/Async'
 import { ConfirmDialog } from '../components/ConfirmDialog'
@@ -37,7 +38,7 @@ export function Settings() {
     try {
       setMessage(await fn())
     } catch (e) {
-      setMessage(`失敗しました：${e instanceof Error ? e.message : String(e)}`)
+      setMessage(`失敗しました：${errorMessage(e)}`)
     } finally {
       setBusy(false)
       reload()

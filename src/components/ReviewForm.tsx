@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors'
 import { useId, useState } from 'react'
 import { COMMENT_MAX } from '../db/repo'
 import { REVIEW_STATUS_LABEL, type ReviewStatus } from '../db/types'
@@ -30,7 +31,7 @@ export function ReviewForm({ submitLabel, disabled, onSubmit }: Props) {
       setComment('')
       setStatus(null)
     } catch (e) {
-      setMessage(`登録できませんでした：${e instanceof Error ? e.message : String(e)}`)
+      setMessage(`登録できませんでした：${errorMessage(e)}`)
     } finally {
       setBusy(false)
     }

@@ -90,3 +90,12 @@ describe('AI編集・生成の記録の要約', () => {
     expect(summarizeAiMeta({ digitalSource: 'none', c2pa: true, hints: [] })).toContain('C2PA')
   })
 })
+
+describe('エラーの表示', async () => {
+  const { errorMessage } = await import('../src/errors')
+  it('容量不足・通信エラーを日本語で示す', () => {
+    expect(errorMessage(new DOMException('', 'QuotaExceededError'))).toContain('保存容量が足りません')
+    expect(errorMessage(new TypeError('Failed to fetch'))).toContain('インターネットに接続できませんでした')
+    expect(errorMessage(new Error(''))).toBe('不明なエラー（Error）')
+  })
+})

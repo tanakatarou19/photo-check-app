@@ -1,5 +1,6 @@
 // 取り込みの写真に訪問先照合を行い、結果を保存する（先生が実行したときだけ動く）。
 // 外部へ送るのは訪問先の名前と公開画像のファイル名だけ。写真・読み取った文字は送らず、文字は保存もしない。
+import { errorMessage } from '../errors'
 import { SIMILAR_THRESHOLD } from '../checks/compare'
 import { hammingDistance } from '../checks/phash'
 import { getDB, STRICT } from '../db/db'
@@ -41,7 +42,7 @@ export async function runDestinationCheck(
   targets: DestinationTarget[],
   progress: Progress,
   isCancelled: () => boolean,
-): Promise<{ place: PlaceInfo | null; placeError: string | null; done: number }> {
+): Promise<{ place: PlaceInfo | null; placeError: string | null; ocrError: string | null; done: number }> {
   let place: PlaceInfo | null = null
   let placeError: string | null = null
   // 1. 公開情報（取得できなくても文字読み取りは続ける）
@@ -59,7 +60,7 @@ export async function runDestinationCheck(
           try {
             img.phash = await hashPublicImage(img)
           } catch (e) {
-            img.error = e instanceof Error ? e.message : String(e)
+            img.error = errorMessage(e)
           }
           progress(`公開画像を確認中 ${++n}/${imgs.length}`)
         }
@@ -68,18 +69,20 @@ export async function runDestinationCheck(
       await Promise.all([worker(), worker()])
     }
   } catch (e) {
-    placeError = `公開情報を取得できませんでした（${e instanceof Error ? e.message : String(e)}）`
+    placeError = `公開情報を取得できませんでした（${errorMessage(e)}）`
   }
   // 2. 写真ごとに文字読み取りと流用チェック（端末内）
   const candidates = nameCandidates(destinationName, place?.title ?? '')
   let ocr: Awaited<ReturnType<typeof createOcr>> | null = null
   let done = 0
+  let ocrError: string | null = null
   try {
     progress('文字読み取りの準備中…')
     try {
       ocr = await createOcr()
-    } catch {
+    } catch (e) {
       ocr = null
+      ocrError = `文字読み取りの部品を読み込めませんでした（${errorMessage(e)}）`
     }
     for (let i = 0; i < targets.length; i++) {
       if (isCancelled()) break
@@ -122,11 +125,11 @@ export async function runDestinationCheck(
           photo.image.close()
         }
       } catch (e) {
-        await save(t.analysisId, null, `照合に失敗しました：${e instanceof Error ? e.message : String(e)}`)
+        await save(t.analysisId, null, `照合に失敗しました：${errorMessage(e)}`)
       }
     }
   } finally {
     await ocr?.close()
   }
-  return { place, placeError, done }
+  return { place, placeError, ocrError, done }
 }

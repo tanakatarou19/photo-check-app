@@ -1,3 +1,4 @@
+import { errorMessage } from './errors'
 import { useCallback, useEffect, useEffectEvent, useState } from 'react'
 
 type State<T> =
@@ -16,7 +17,7 @@ export function useAsync<T>(load: () => Promise<T>, key = '') {
     runLoad().then(
       (data) => alive && setState({ status: 'ready', data }),
       (e: unknown) =>
-        alive && setState({ status: 'error', error: e instanceof Error ? e.message : String(e) }),
+        alive && setState({ status: 'error', error: errorMessage(e) }),
     )
     return () => {
       alive = false

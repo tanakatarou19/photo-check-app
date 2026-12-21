@@ -1,3 +1,4 @@
+import { errorMessage } from '../errors'
 import { importSession, type CheckRunner } from '../import/session'
 import { computeBasic, markCheckError, saveBasicResult } from './runner'
 
@@ -7,7 +8,7 @@ export const defaultCheckRunner: CheckRunner = async (analysisId, file, format) 
     await saveBasicResult(analysisId, r)
     return { gps: r.exif.gps }
   } catch (e) {
-    await markCheckError(analysisId, `検査に失敗しました：${e instanceof Error ? e.message : String(e)}`)
+    await markCheckError(analysisId, `検査に失敗しました：${errorMessage(e)}`)
     throw e
   }
 }

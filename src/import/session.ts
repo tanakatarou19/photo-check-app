@@ -251,6 +251,12 @@ export class ImportSessionStore {
       .map(([id]) => id)
   }
 
+  /** 保存済みの写真の File（詳細検査で使う）。セッション終了後は null */
+  getFileByAnalysis(analysisId: string): File | null {
+    const itemId = this.itemByAnalysis.get(analysisId)
+    return itemId ? this.getFile(itemId) : null
+  }
+
   getPreviewByAnalysis(analysisId: string): ImageBitmap | null {
     const itemId = this.itemByAnalysis.get(analysisId)
     return itemId ? this.getPreview(itemId) : null

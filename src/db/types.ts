@@ -35,6 +35,23 @@ export type ImportSession = SampleFlag & {
   sessionStatus: SessionStatus
 }
 
+export type DestinationVerdict = 'several' | 'some' | 'insufficient' | 'failed'
+
+export type DestinationDetail = {
+  verdict: DestinationVerdict
+  /** 看板などの文字に訪問先名があったか */
+  text: 'full' | 'partial' | 'none' | 'unread'
+  /** 公開画像との違い（pHash のハミング距離）。比較できなければ null */
+  reuseDistance: number | null
+  articleTitle: string | null
+  articleUrl: string | null
+  /** 最も近かった公開画像の出典ページとライセンス */
+  imagePageUrl: string | null
+  imageLicense: string | null
+  fetchedAt: string | null
+  checkedAt: string
+}
+
 export type CheckResult = {
   status: CheckStatus
   /** 結果の要約（断定表現は使わない） */
@@ -65,7 +82,11 @@ export type PhotoAnalysis = SampleFlag & {
   }
   basicCheckResult: CheckResult
   aiResult: CheckResult
+  /** AI 編集・生成の記録（IPTC DigitalSourceType・C2PA）の有無。写真から読み取った記録の有無だけを保存する */
+  aiMeta?: { digitalSource: 'generated' | 'composite' | 'none'; c2pa: boolean }
   destinationResult: CheckResult
+  /** 訪問先照合の結果（読み取った文字そのものは保存しない） */
+  destination?: DestinationDetail
   analyzedAt: string | null
   modelVersion: string | null
 }

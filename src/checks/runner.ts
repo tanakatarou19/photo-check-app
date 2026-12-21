@@ -2,6 +2,7 @@ import { getDB, STRICT } from '../db/db'
 import { nowIso } from '../db/repo'
 import type { PhotoAnalysis } from '../db/types'
 import type { DetectedFormat } from '../import/detect'
+import { findAiMetadata, type AiMetaResult } from './aiMeta'
 import { extractExif, type ExifInfo } from './exif'
 import { sha256Hex } from './hash'
 import { phashFromGray } from './phash'
@@ -15,6 +16,7 @@ export type BasicResult = {
   width: number | null
   height: number | null
   exif: ExifInfo
+  aiMeta: AiMetaResult
   errors: string[]
 }
 
@@ -29,6 +31,7 @@ export async function computeBasic(file: File, format: DetectedFormat): Promise<
     errors.push(e instanceof Error ? e.message : 'SHA-256 を計算できませんでした')
   }
   const exif = extractExif(buffer)
+  const aiMeta = findAiMetadata(buffer)
   let width: number | null = null
   let height: number | null = null
   let perceptualHash: string | null = null
@@ -40,7 +43,15 @@ export async function computeBasic(file: File, format: DetectedFormat): Promise<
   } catch {
     errors.push('画像を開けず、類似画像の指標を計算できませんでした')
   }
-  return { sha256, perceptualHash, width, height, exif, errors }
+  return { sha256, perceptualHash, width, height, exif, aiMeta, errors }
+}
+
+/** AI 編集・生成の記録の要約（断定しない） */
+export function summarizeAiMeta(m: AiMetaResult): string {
+  if (m.digitalSource === 'composite') return 'AIによる編集・合成の記録あり'
+  if (m.digitalSource === 'generated') return 'AIによる生成の記録あり'
+  if (m.c2pa) return '来歴情報（C2PA）あり。AIの記録は見つかりませんでした'
+  return 'AIの記録なし（記録は消えることがあり、AIを使っていない証明にはなりません）'
 }
 
 export function summarize(r: BasicResult): string {
@@ -79,6 +90,8 @@ export async function saveBasicResult(analysisId: string, r: BasicResult): Promi
       status: r.sha256 || r.perceptualHash ? 'done' : 'error',
       summary: summarize(r),
     },
+    aiResult: { status: 'done', summary: summarizeAiMeta(r.aiMeta) },
+    aiMeta: { digitalSource: r.aiMeta.digitalSource, c2pa: r.aiMeta.c2pa },
     analyzedAt: nowIso(),
   }
   await tx.store.put(next)

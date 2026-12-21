@@ -159,9 +159,12 @@ describe('検査結果の保存', () => {
     const r: BasicResult = {
       sha256: 'x'.repeat(64), perceptualHash: '0123456789abcdef', width: 4000, height: 3000, errors: [],
       exif: { status: 'present', capturedAt: '2026-11-10 09:15:30', modifiedAt: null, make: 'M', model: 'X', software: null, gps: { latitude: 35.5, longitude: 135.25 }, orientation: 1 },
+      aiMeta: { digitalSource: 'composite', c2pa: true, hints: ['x'] },
     }
     const saved = await saveBasicResult('a1', r)
     expect(saved.gpsStatus).toBe('present')
+    expect(saved.aiMeta).toEqual({ digitalSource: 'composite', c2pa: true })
+    expect(saved.aiResult).toMatchObject({ status: 'done', summary: 'AIによる編集・合成の記録あり' })
     expect(saved.basicCheckResult.status).toBe('done')
     const json = JSON.stringify(await db.getAll('analyses'))
     expect(json).not.toMatch(/35\.5|135\.25|latitude|longitude/)

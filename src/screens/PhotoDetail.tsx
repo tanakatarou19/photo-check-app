@@ -1,4 +1,6 @@
 import { findMatches, nearest, SIMILAR_THRESHOLD } from '../checks/compare'
+
+const TEXT_LABEL = { full: '訪問先名らしき文字あり', partial: '訪問先名の一部らしき文字あり', none: '見つからず', unread: '読み取りできず' }
 import { Async } from '../components/Async'
 import { BasicCheckLimits } from '../components/Limits'
 import { Thumb } from '../components/Thumb'
@@ -146,14 +148,64 @@ export function PhotoDetail({ analysisId }: { analysisId: string }) {
                 </dd>
               </dl>
 
-              <h2>詳細検査</h2>
-              <dl className="dl">
-                <dt>AI検査</dt>
-                <dd>{CHECK_STATUS_LABEL[a.aiResult.status]}</dd>
-                <dt>訪問先照合</dt>
-                <dd>{CHECK_STATUS_LABEL[a.destinationResult.status]}</dd>
-              </dl>
-              <p className="muted small">詳細検査は後の段階で実装します。</p>
+              <h2>AI編集・生成の記録</h2>
+              <p className={a.aiMeta && a.aiMeta.digitalSource !== 'none' ? 'warn' : undefined}>
+                {a.aiResult.status === 'done' ? a.aiResult.summary : CHECK_STATUS_LABEL[a.aiResult.status]}
+              </p>
+              <p className="muted small">
+                写真に書き込まれた記録（IPTC・C2PA）を読み取るだけです。スクリーンショットやLINEの通常画質での送信では記録が消えるため、記録がなくてもAIを使っていないとは言えません。
+              </p>
+
+              <h2>訪問先照合</h2>
+              {a.destination ? (
+                <dl className="dl">
+                  <div className="dl-row">
+                    <dt>結果</dt>
+                    <dd>{a.destinationResult.summary}</dd>
+                  </div>
+                  <div className="dl-row">
+                    <dt>看板などの文字</dt>
+                    <dd>{TEXT_LABEL[a.destination.text]}</dd>
+                  </div>
+                  <div className="dl-row">
+                    <dt>公開画像との違い</dt>
+                    <dd>
+                      {a.destination.reuseDistance === null ? '比較なし' : a.destination.reuseDistance}
+                      {a.destination.reuseDistance !== null && a.destination.reuseDistance <= SIMILAR_THRESHOLD && (
+                        <>
+                          {' '}
+                          <strong className="warn">流用の可能性</strong>
+                        </>
+                      )}
+                      {a.destination.imagePageUrl && (
+                        <div className="small">
+                          最も近い画像：
+                          <a href={a.destination.imagePageUrl} target="_blank" rel="noreferrer">
+                            出典
+                          </a>
+                          （{a.destination.imageLicense}）
+                        </div>
+                      )}
+                    </dd>
+                  </div>
+                  <div className="dl-row">
+                    <dt>使った記事</dt>
+                    <dd>
+                      {a.destination.articleUrl ? (
+                        <a href={a.destination.articleUrl} target="_blank" rel="noreferrer">
+                          {a.destination.articleTitle}（Wikipedia）
+                        </a>
+                      ) : (
+                        'なし'
+                      )}
+                      {a.destination.fetchedAt && <div className="muted small">取得 {formatDateTime(a.destination.fetchedAt)}</div>}
+                    </dd>
+                  </div>
+                </dl>
+              ) : (
+                <p>{a.destinationResult.status === 'error' ? a.destinationResult.summary : '未実行（取り込み画面の「訪問先照合を実行」から行います）'}</p>
+              )}
+              <p className="muted small">照合結果は参考情報です。施設名が写っていても、公開画像と違っていても、訪問の証明にはなりません。公開画像と違いが小さい場合は、ネット上の画像を使った可能性があります。</p>
 
               <BasicCheckLimits />
 

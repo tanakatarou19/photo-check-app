@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { runDestinationCheck } from '../visit/check'
 import { Async } from '../components/Async'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ReviewForm } from '../components/ReviewForm'
@@ -8,7 +9,7 @@ import { useImportSession } from '../import/useImportSession'
 import { deletedSummary, formatDateTime } from '../format'
 import { deleteSessions, loadAll, putReviews, type AllData } from '../db/repo'
 import { latestReviewByAnalysis } from '../db/stats'
-import { findMatches } from '../checks/compare'
+import { findMatches, SIMILAR_THRESHOLD } from '../checks/compare'
 import { BasicCheckLimits } from '../components/Limits'
 import {
   CHECK_STATUS_LABEL,
@@ -163,6 +164,9 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleteError, setDeleteError] = useState('')
+  const [destStatus, setDestStatus] = useState('')
+  const [destRunning, setDestRunning] = useState(false)
+  const runGen = useRef(0)
   return (
     <section>
       <a href={href({ name: 'sessions' })} className="back">
@@ -213,6 +217,7 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                     <th>ファイル名</th>
                     <th>基本検査</th>
                     <th>一致・類似</th>
+                    <th>詳細</th>
                     <th>教員判定</th>
                   </tr>
                 </thead>
@@ -266,6 +271,14 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                                   </span>
                                 )}
                         </td>
+                        <td className="small">
+                          {a.aiMeta && a.aiMeta.digitalSource !== 'none' && <div className="warn">AI記録あり</div>}
+                          {a.destination?.reuseDistance != null && a.destination.reuseDistance <= SIMILAR_THRESHOLD && (
+                            <div className="warn">流用の可能性</div>
+                          )}
+                          {a.destination && a.destination.text !== 'none' && a.destination.text !== 'unread' && <div>施設名の文字</div>}
+                          {a.destinationResult.status === 'error' && <div className="muted">照合エラー</div>}
+                        </td>
                         <td>{r ? REVIEW_STATUS_LABEL[r.reviewStatus] : '未確認'}</td>
                       </tr>
                     )
@@ -295,6 +308,51 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                   reload()
                 }}
               />
+
+              <h2>訪問先照合</h2>
+              {holding ? (
+                <>
+                  <p className="muted small">
+                    訪問先名「{data.visits.find((v) => v.visitId === s.visitId)?.destinationName}」で Wikipedia の公開情報を取得し、
+                    この取り込みの写真すべてについて、看板などの文字と公開画像との流用を端末内で調べます。外部へ送るのは訪問先名だけで、写真は送りません。
+                    初回は文字読み取りの部品（約6MB）を取得します。
+                  </p>
+                  <button
+                    className="button primary"
+                    disabled={destRunning || finished < total}
+                    onClick={() => {
+                      const gen = ++runGen.current
+                      const name = data.visits.find((v) => v.visitId === s.visitId)?.destinationName ?? ''
+                      setDestRunning(true)
+                      void runDestinationCheck(
+                        name,
+                        photos.map((p) => ({ analysisId: p.analysisId, getFile: () => importSession.getFileByAnalysis(p.analysisId) })),
+                        setDestStatus,
+                        () => gen !== runGen.current || importSession.getSnapshot().savedSessionId !== sessionId,
+                      )
+                        .then(
+                          (r) => setDestStatus(`照合が終わりました（${r.done} 枚）。${r.placeError ?? `使った記事：${r.place?.title}`}`),
+                          (e: unknown) => setDestStatus(`照合できませんでした：${e instanceof Error ? e.message : String(e)}`),
+                        )
+                        .finally(() => {
+                          setDestRunning(false)
+                          reload()
+                        })
+                    }}
+                  >
+                    {destRunning ? '照合中…' : '訪問先照合を実行'}
+                  </button>
+                  {finished < total && <p className="muted small">基本検査が終わると実行できます。</p>}
+                  {destStatus && (
+                    <p className="small" role="status">
+                      {destStatus}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p className="muted small">写真を取り込んでいる間（セッション中）だけ実行できます。照合するには、もう一度写真を取り込んでください。</p>
+              )}
+              <p className="muted small">照合結果は参考情報です。施設名が写っていても、公開画像と違っていても、訪問の証明にはなりません。</p>
 
               <BasicCheckLimits />
 

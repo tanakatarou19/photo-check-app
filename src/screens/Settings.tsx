@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { href } from '../router'
 import { Async } from '../components/Async'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import {
@@ -189,13 +188,13 @@ export function Settings() {
       />
 
       <h2>AIモデル</h2>
-      <p>未搭載（試験した判定モデルは精度が不足したため使っていません）</p>
+      <p>未搭載（試験した判定モデルは精度が不足したため使っていません。AIの判定は行わず、写真に書き込まれたAIの記録だけを読み取ります）</p>
 
-      <h2>訪問先照合（検証中）</h2>
-      <p>
-        取り込んだ写真にはまだ使っていません。試験用の写真で、Wikipedia の公開画像との比較と看板の文字読み取りを試しています。
-        <a href={href({ name: 'visitLab' })}>訪問先照合の検証画面を開く</a>
-      </p>
+      <h2>詳細検査</h2>
+      <ul className="notes small">
+        <li>AI編集・生成の記録：基本検査と同時に、写真に書き込まれた記録（IPTC・C2PA）を端末内で読み取ります。通信はしません。</li>
+        <li>訪問先照合：取り込み画面の「訪問先照合を実行」を押したときだけ、訪問先名を Wikipedia へ送り、公開情報を取得します。写真は送りません。看板などの文字読み取りと公開画像との比較は端末内で行い、読み取った文字は保存しません。</li>
+      </ul>
 
       <h2>保存と削除について</h2>
       <ul className="notes">

@@ -2,6 +2,7 @@ import { errorMessage } from '../errors'
 import { useEffect, useId, useRef, useState } from 'react'
 import { defaultCheckRunner } from '../checks/run'
 import { Thumb } from '../components/Thumb'
+import { FileName } from '../components/FileName'
 import { formatBytes } from '../format'
 import { FORMAT_LABEL } from '../import/detect'
 import { loadSuggestions, saveImport, validateMeta } from '../import/save'
@@ -173,7 +174,7 @@ export function NewImport() {
               <li key={i.id} className={`item ${i.status}`}>
                 <Thumb bitmap={i.status === 'ok' ? importSession.getPreview(i.id) : null} label={i.fileName} />
                 <div className="item-body">
-                  <strong>{i.fileName}</strong>
+                  <strong><FileName name={i.fileName} max={28} /></strong>
                   <span className="muted small">
                     {formatBytes(i.fileSize)}
                     {i.format && `・${FORMAT_LABEL[i.format]}`}・{STATUS_LABEL[i.status]}

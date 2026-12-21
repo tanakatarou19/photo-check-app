@@ -4,6 +4,7 @@ const TEXT_LABEL = { full: '訪問先名らしき文字あり', partial: '訪問
 import { Async } from '../components/Async'
 import { BasicCheckLimits } from '../components/Limits'
 import { Thumb } from '../components/Thumb'
+import { FileName } from '../components/FileName'
 import { formatBytes, formatDateTime } from '../format'
 import { loadAll, putReview } from '../db/repo'
 import { ReviewForm } from '../components/ReviewForm'
@@ -59,7 +60,7 @@ export function PhotoDetail({ analysisId }: { analysisId: string }) {
               <a href={href({ name: 'session', sessionId: a.sessionId })} className="back">
                 ← 写真一覧へ戻る
               </a>
-              <h1>{a.fileName}</h1>
+              <h1 className="file-title">{a.fileName}</h1>
               {preview ? (
                 <div className="preview">
                   <Thumb bitmap={preview} label={`${a.fileName} のプレビュー（縮小）`} />
@@ -91,7 +92,7 @@ export function PhotoDetail({ analysisId }: { analysisId: string }) {
                         <strong className="warn">
                           {m.kind === 'exact' ? '同一候補（SHA-256 が一致）' : `類似候補（違い ${m.distance} / 64）`}
                         </strong>
-                        <span>{m.analysis.fileName}</span>
+                        <FileName name={m.analysis.fileName} max={28} />
                         <span className="muted small">
                           {where(m.analysis.sessionId)}
                           {m.analysis.sessionId === a.sessionId && '・同じ取り込み'}
@@ -104,7 +105,7 @@ export function PhotoDetail({ analysisId }: { analysisId: string }) {
 
               {near && (
                 <p className="muted small">
-                  参考：pHash が最も近い記録は「{near.analysis.fileName}」（{where(near.analysis.sessionId)}）で、違いは{' '}
+                  参考：pHash が最も近い記録は「<FileName name={near.analysis.fileName} max={28} />」（{where(near.analysis.sessionId)}）で、違いは{' '}
                   {near.distance} / 64 です（{SIMILAR_THRESHOLD} 以下を類似候補としています）。
                 </p>
               )}

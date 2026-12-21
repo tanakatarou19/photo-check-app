@@ -5,6 +5,7 @@ import { groupPhotos } from '../db/stats'
 import { CHECK_STATUS_LABEL, REVIEW_STATUS_LABEL, type CheckStatus } from '../db/types'
 import { formatDateTime } from '../format'
 import { href } from '../router'
+import { FileName } from '../components/FileName'
 import { useAsync } from '../useAsync'
 
 type Axis = 'group' | 'visit' | 'date' | 'check' | 'log'
@@ -70,7 +71,7 @@ export function History() {
                         <tr key={r.reviewId}>
                           <td>{formatDateTime(r.reviewedAt)}</td>
                           <td>
-                            {a ? <a href={href({ name: 'photo', analysisId: a.analysisId })}>{a.fileName}</a> : '—'}
+                            {a ? <a href={href({ name: 'photo', analysisId: a.analysisId })}><FileName name={a.fileName} max={20} /></a> : '—'}
                             <div className="muted small">
                               グループ {g?.groupNumber ?? '?'}・{v?.destinationName ?? '?'}
                             </div>

@@ -5,6 +5,7 @@ import { Async } from '../components/Async'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { ReviewForm } from '../components/ReviewForm'
 import { Thumb } from '../components/Thumb'
+import { FileName } from '../components/FileName'
 import { importSession } from '../import/session'
 import { useImportSession } from '../import/useImportSession'
 import { deletedSummary, formatDateTime } from '../format'
@@ -214,11 +215,8 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                         }
                       />
                     </th>
-                    {holding && <th></th>}
-                    <th>ファイル名</th>
-                    <th>基本検査</th>
-                    <th>一致・類似</th>
-                    <th>詳細</th>
+                    <th>写真</th>
+                    <th>検査</th>
                     <th>教員判定</th>
                   </tr>
                 </thead>
@@ -246,33 +244,18 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                             }
                           />
                         </td>
-                        {holding && (
-                          <td>
-                            <Thumb bitmap={importSession.getPreviewByAnalysis(a.analysisId)} label={a.fileName} />
-                          </td>
-                        )}
-                        <td>
+                        <td className="photo-cell">
+                          {holding && <Thumb bitmap={importSession.getPreviewByAnalysis(a.analysisId)} label={a.fileName} />}
                           <a href={href({ name: 'photo', analysisId: a.analysisId })}>
-                            {a.fileName}
+                            <FileName name={a.fileName} max={18} />
                           </a>
                         </td>
-                        <td>
-                          {live && live !== 'done' ? CHECK_LIVE_LABEL[live] : CHECK_STATUS_LABEL[a.basicCheckResult.status]}
-                        </td>
-                        <td>
-                          {a.basicCheckResult.status !== 'done'
-                            ? '—'
-                            : matches.length === 0
-                              ? 'なし'
-                              : (
-                                  <span className="warn">
-                                    {exact > 0 && `同一 ${exact}`}
-                                    {exact > 0 && similar > 0 && '・'}
-                                    {similar > 0 && `類似 ${similar}`}
-                                  </span>
-                                )}
-                        </td>
                         <td className="small">
+                          <div>
+                            {live && live !== 'done' ? CHECK_LIVE_LABEL[live] : CHECK_STATUS_LABEL[a.basicCheckResult.status]}
+                          </div>
+                          {exact > 0 && <div className="warn">同一 {exact}</div>}
+                          {similar > 0 && <div className="warn">類似 {similar}</div>}
                           {a.aiMeta && a.aiMeta.digitalSource !== 'none' && <div className="warn">AI記録あり</div>}
                           {a.destination?.reuseDistance != null && a.destination.reuseDistance <= SIMILAR_THRESHOLD && (
                             <div className="warn">流用の可能性</div>

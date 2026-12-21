@@ -104,3 +104,14 @@ describe('読み取った文字の整理', async () => {
     expect(confidentText(blocks)).toEqual({ text: 'みどり 科学館', dropped: 3 })
   })
 })
+
+describe('ファイル名の省略', async () => {
+  const { shortenFileName } = await import('../src/format')
+  it('短い名前はそのまま、長い名前は真ん中を省略して拡張子を残す', () => {
+    expect(shortenFileName('IMG_0001.jpg')).toBe('IMG_0001.jpg')
+    const s = shortenFileName('PXL_20261221_123456789_RAW-01.MP.COVER.jpg', 20)
+    expect([...s]).toHaveLength(20)
+    expect(s.endsWith('.jpg')).toBe(true)
+    expect(s).toContain('…')
+  })
+})

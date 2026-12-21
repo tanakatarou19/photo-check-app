@@ -1,5 +1,6 @@
 import { errorMessage } from '../errors'
 import { useState } from 'react'
+import { href } from '../router'
 import { Async } from '../components/Async'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import {
@@ -58,6 +59,10 @@ export function Settings() {
           {message}
         </p>
       )}
+
+      <a className="button block" href={href({ name: 'guide' })}>
+        使い方・注意事項
+      </a>
 
       <h2>保存データ</h2>
       <Async state={state}>

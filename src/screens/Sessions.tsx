@@ -244,11 +244,13 @@ export function SessionDetail({ sessionId }: { sessionId: string }) {
                             }
                           />
                         </td>
-                        <td className="photo-cell">
-                          {holding && <Thumb bitmap={importSession.getPreviewByAnalysis(a.analysisId)} label={a.fileName} />}
-                          <a href={href({ name: 'photo', analysisId: a.analysisId })}>
-                            <FileName name={a.fileName} max={18} />
-                          </a>
+                        <td>
+                          <div className="photo-cell">
+                            {holding && <Thumb bitmap={importSession.getPreviewByAnalysis(a.analysisId)} label={a.fileName} />}
+                            <a href={href({ name: 'photo', analysisId: a.analysisId })}>
+                              <FileName name={a.fileName} max={18} />
+                            </a>
+                          </div>
                         </td>
                         <td className="small">
                           <div>

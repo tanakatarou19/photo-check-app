@@ -30,6 +30,10 @@ describe('看板の文字との照合', () => {
     expect(titleMatches('さくら町ふれあい資料館', '栃木県')).toBe(false)
     expect(titleMatches('さくら町ふれあい資料館', 'さくら市')).toBe(false)
   })
+  it('使い方の画面', () => {
+    expect(parseHash('#/guide')).toEqual({ name: 'guide' })
+    expect(href({ name: 'guide' })).toBe('#/guide')
+  })
   it('検証画面は外した', () => {
     expect(parseHash('#/visit-lab')).toEqual({ name: 'notFound' })
     expect(href({ name: 'settings' })).toBe('#/settings')

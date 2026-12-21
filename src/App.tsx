@@ -1,3 +1,4 @@
+import { Guide } from './screens/Guide'
 import { History } from './screens/History'
 import { Home } from './screens/Home'
 import { NewImport } from './screens/NewImport'
@@ -13,7 +14,7 @@ const NAV: { route: Exclude<Route, { name: 'notFound' }>; label: string; match: 
   { route: { name: 'import' }, label: '取り込み', match: ['import'] },
   { route: { name: 'sessions' }, label: '一覧', match: ['sessions', 'session', 'photo'] },
   { route: { name: 'history' }, label: '履歴', match: ['history'] },
-  { route: { name: 'settings' }, label: '設定', match: ['settings'] },
+  { route: { name: 'settings' }, label: '設定', match: ['settings', 'guide'] },
 ]
 
 function Screen({ route }: { route: Route }) {
@@ -32,6 +33,8 @@ function Screen({ route }: { route: Route }) {
       return <History />
     case 'settings':
       return <Settings />
+    case 'guide':
+      return <Guide />
     case 'notFound':
       return (
         <section>

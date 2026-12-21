@@ -138,3 +138,9 @@ h2 { font-size: 1.05rem; margin: 24px 0 8px; }
 .photo-cell .thumb { width: 64px; height: 48px; }
 /* 列が多い表は、画面からはみ出す分だけ表の中で横にずらせるようにする */
 .table-scroll { overflow-x: auto; max-width: 100%; }
+.home-guide { text-align: center; margin-top: 16px; }
+.guide ol, .guide ul { padding-left: 1.4em; line-height: 1.7; }
+.guide-results { margin: 0; }
+.guide-results > div { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+.guide-results dt { font-weight: bold; }
+.guide-results dd { margin: 4px 0 0; }

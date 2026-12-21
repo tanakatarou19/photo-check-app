@@ -9,6 +9,7 @@ export type Route =
   | { name: 'photo'; analysisId: string }
   | { name: 'history' }
   | { name: 'settings' }
+  | { name: 'guide' }
   | { name: 'notFound' }
 
 export function parseHash(hash: string): Route {
@@ -28,6 +29,8 @@ export function parseHash(hash: string): Route {
       return second ? { name: 'notFound' } : { name: 'history' }
     case 'settings':
       return second ? { name: 'notFound' } : { name: 'settings' }
+    case 'guide':
+      return second ? { name: 'notFound' } : { name: 'guide' }
     default:
       return { name: 'notFound' }
   }

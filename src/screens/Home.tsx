@@ -28,6 +28,9 @@ export function Home() {
       <a className="button primary block" href={href({ name: 'import' })}>
         新しい取り込み
       </a>
+      <p className="home-guide">
+        <a href={href({ name: 'guide' })}>使い方・注意事項を見る</a>
+      </p>
     </section>
   )
 }
